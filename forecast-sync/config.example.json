@@ -1,0 +1,5 @@
+{
+  "SF_REPORT_URL": "https://example.my.salesforce.com/<REPORT_ID>",
+  "FIREBASE_CRED_FILE": "<service-account>.json",
+  "EDGE_PROFILE_DIR": "<INTERNAL_PATH>"
+}

@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="pageTitle">Detail Report · Candela Korea</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.14.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.14.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore-compat.js"></script>
+<!-- Pretendard Variable — self-hosted subsets (see .omd/type-proof.md). Ported from index.html:
+     same two-subset @font-face split (Hangul / Latin+numerals) so this page shares the exact
+     font contract with the main dashboard it is linked from. -->
+<style>
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+  src: url('./fonts/PretendardVariable-subset-hangul.woff2') format('woff2-variations');
+  unicode-range: U+AC00-D7A3, U+1100-11FF, U+3130-318F, U+A960-A97F, U+D7B0-D7FF;
+}
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+  src: url('./fonts/PretendardVariable-subset-latin-num.woff2') format('woff2-variations');
+  unicode-range: U+0020-007E, U+00B7, U+2014, U+20A9, U+FF01-FF60;
+}
+</style>
+<style>
+/* ══════════════════════════════════════════════════════════════════════
+   Toss-anchor quiet register — ported from index.html's finished, verified
+   "toss-quiet-numeral-focus" variant (see .omd/scout-toss.md,
+   .omd/reference-board-toss.json). Near-flat elevation, hairline neutral
+   borders, one scarce interactive blue, tabular/monospace figures. The
+   achievement-bar zone hues and sld-badge tint pattern are unchanged from
+   the prior Status-Legible Ledger pass (verified against index.html: the
+   toss porting there only recolored card CHROME + the CTA blue, not the
+   3-zone achievement semantics), so this Detail Report keeps reading as a
+   continuation of the same product. */
+:root {
+  --bg:#f3f4f6; --surf:#fff; --surf2:#f9fafb; --border:#e5e8eb;
+  --text:#1e293b; --muted:#64748b; --accent:#702C63; --accent-hover:#5A2350;   /* Candela 퍼플 (덱 테마 accent1) */
+  --brand-tint:#F6EFF4; --brand-tint-2:#E3D5E0;
+  --sld-zone-1-fg:#475569;  /* below target — muted slate */
+  --sld-zone-2-fg:#1d4ed8;  /* 100–120% — blue */
+  --sld-zone-3-fg:#047857;  /* 120%+ — emerald */
+  --num-mono: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; /* Toss numeral-forward tabular figure treatment */
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Pretendard Variable',ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:13px;min-height:100vh;}
+.wrap{max-width:1440px;margin:0 auto;padding:32px 24px;}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--border);}
+h1{font-family:'Pretendard Variable';font-size:28px;font-weight:800;line-height:1.15;margin-bottom:4px;color:#1e293b;}
+h1 span{color:var(--accent);}
+.sub{font-size:11px;color:var(--muted);letter-spacing:0.05em;text-transform:uppercase;font-weight:700;}
+.hbadge{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;background:#e2f7f0;border:1px solid rgba(4,120,87,0.3);border-radius:20px;font-size:11px;font-weight:700;color:#047857;margin-bottom:6px;}
+.hbadge::before{content:'';width:6px;height:6px;border-radius:50%;background:#047857;animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.hdate{font-size:11px;color:var(--muted);font-weight:600;text-align:right;font-variant-numeric:tabular-nums;}
+.back-link{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--muted);text-decoration:none;padding:4px 10px;border:1px solid var(--border);border-radius:20px;transition:all .15s;margin-bottom:8px;}
+.back-link:hover{color:var(--accent);border-color:var(--accent);}
+.view-toggle{display:flex;gap:6px;margin-bottom:8px;align-items:center;flex-wrap:wrap;}
+.view-toggle:last-of-type{margin-bottom:18px;}
+.vt-cap{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;min-width:34px;}
+.vt-btn{padding:5px 14px;border-radius:16px;border:1.5px solid var(--border);background:transparent;color:var(--muted);font-family:inherit;font-weight:700;font-size:11px;cursor:pointer;transition:all .15s;white-space:nowrap;}
+.vt-btn:hover{border-color:var(--accent);color:var(--accent);}
+.vt-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+.vt-btn.active:hover{background:var(--accent-hover);border-color:var(--accent-hover);}
+.qbreak-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px;}
+@media(max-width:768px){.qbreak-grid{grid-template-columns:1fr 1fr;}}
+.qbreak-card{background:var(--surf);border:1px solid var(--border);border-radius:14px;padding:14px;cursor:pointer;transition:all .15s;}
+.qbreak-card:hover{border-color:var(--accent);transform:translateY(-1px);}
+.qbreak-card.active-q{border-color:var(--accent);background:var(--brand-tint);}
+.data-note{background:var(--brand-tint);border:1px solid var(--brand-tint-2);border-radius:8px;padding:8px 14px;font-size:11px;font-weight:600;color:#702C63;margin-bottom:18px;display:flex;align-items:center;gap:8px;}
+.data-note::before{content:'ℹ';font-size:13px;}
+.section-title{font-family:'Pretendard Variable';font-size:17px;font-weight:800;color:var(--text);margin:24px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+.section-title span{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;}
+.kpi-row{display:grid;gap:12px;margin-bottom:16px;}
+.kpi-5{grid-template-columns:repeat(5,1fr);}
+.kpi-2{grid-template-columns:repeat(2,1fr);}
+.kpi-3{grid-template-columns:repeat(3,1fr);}
+.kpi-4{grid-template-columns:repeat(4,1fr);}
+@media(max-width:760px){.kpi-4{grid-template-columns:1fr 1fr;}}
+@media(max-width:1000px){.kpi-5{grid-template-columns:1fr 1fr;} .kpi-3{grid-template-columns:1fr 1fr;}}
+/* Neutral card chrome — one shell for every stat card, no per-card arbitrary color coding
+   (composition.md rejection condition: color is reserved for status/achievement signal only).
+   Toss-anchor quiet register: near-flat (no drop shadow), 14px radius, hairline border — same
+   flat panel treatment as index.html's .qsg-card/.toss-panel. */
+.kpi{background:var(--surf);border:1px solid var(--border);border-radius:14px;padding:16px;position:relative;overflow:hidden;box-shadow:none;display:flex;flex-direction:column;}
+.klabel{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:700;margin-bottom:8px;}
+.kval{font-weight:800;font-size:22px;line-height:1;margin-bottom:5px;color:#1e293b;font-variant-numeric:tabular-nums;font-family:var(--num-mono);}
+.ksub{font-size:11px;color:var(--muted);}
+.kpi-pbar{margin-top:10px;}
+.kpi-pbar-bg{height:5px;background:var(--border);border-radius:3px;overflow:hidden;display:flex;}
+.kpi-pbar-fill{height:100%;border-radius:3px;transition:width 1s ease;}
+.kpi-pbar-label{display:flex;justify-content:space-between;align-items:center;font-size:9px;color:var(--muted);font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums;font-family:var(--num-mono);}
+.g{display:grid;gap:14px;margin-bottom:14px;}
+.g11{grid-template-columns:1fr 1fr;}
+.g111{grid-template-columns:repeat(3,1fr);}
+@media(max-width:1200px){.g111{grid-template-columns:1fr 1fr;}}
+@media(max-width:760px){.g111{grid-template-columns:1fr;}}
+/* 한 화면에 담기 위해 카드 여백과 차트 높이를 낮춘 변형. 기본 .card는 보고서
+   다른 곳에서도 쓰이므로 건드리지 않고 .compact를 덧붙이는 쪽으로 했다. */
+.card.compact{padding:14px;}
+.card.compact .ctitle{margin-bottom:10px;}
+.chart-box{position:relative;height:168px;}
+.chart-box--tall{height:216px;}
+.panel-box{max-height:216px;overflow-y:auto;}
+.g21{grid-template-columns:2fr 1fr;}
+.g12{grid-template-columns:1fr 2fr;}
+@media(max-width:900px){.g11,.g21,.g12{grid-template-columns:1fr;}}
+.card{background:var(--surf);border:1px solid var(--border);border-radius:14px;padding:20px;box-shadow:none;}
+.ctitle{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.ctitle::before{content:'';width:3px;height:10px;background:var(--accent);border-radius:2px;flex-shrink:0;}
+.srow{display:flex;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);gap:10px;}
+.srow:last-child{border-bottom:none;}
+.savt{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;}
+.sinfo{flex:1;}
+.sname{font-size:12px;margin-bottom:4px;font-weight:600;color:#1e293b;}
+.sbw{height:5px;background:var(--border);border-radius:3px;overflow:hidden;margin-bottom:2px;}
+.sbf{height:100%;border-radius:3px;transition:width 1s ease;}
+.samt{font-size:11px;font-weight:600;text-align:right;white-space:nowrap;min-width:90px;font-variant-numeric:tabular-nums;font-family:var(--num-mono);}
+.spct{font-size:9px;color:var(--muted);}
+/* Signed-delta status badge (ahead/behind target) — same low-opacity-tint + ring pattern as
+   index.html's .sld-badge, ported verbatim so achievement signals read identically on both pages. */
+.sld-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:0.01em;white-space:nowrap;line-height:1.5;font-variant-numeric:tabular-nums;}
+.sld-badge--ahead{background:#e2f7f0;color:#047857;box-shadow:inset 0 0 0 1px rgba(16,185,129,0.35);}
+.sld-badge--behind{background:#fbe9e9;color:#b91c1c;box-shadow:inset 0 0 0 1px rgba(220,38,38,0.32);}
+.sld-badge--neutral{background:#f1f5f9;color:#64748b;box-shadow:inset 0 0 0 1px rgba(100,116,139,0.25);}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+th{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;text-align:left;padding:0 8px 10px;border-bottom:2px solid var(--border);}
+td{padding:8px 8px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:var(--surf2);}
+.mono{font-weight:600;font-size:11px;font-variant-numeric:tabular-nums;font-family:var(--num-mono);}
+.dim{font-size:10px;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums;}
+.mbar{height:4px;border-radius:2px;background:var(--accent);opacity:.85;}
+.pbar-bg{width:100%;height:8px;background:var(--border);border-radius:4px;overflow:hidden;display:flex;}
+.pbar-fill{height:100%;border-radius:4px;transition:width 1s ease;}
+.tab-nav{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+.tab-btn{padding:6px 16px;border-radius:20px;border:1.5px solid var(--border);background:transparent;color:var(--muted);font-family:inherit;font-weight:700;font-size:11px;cursor:pointer;transition:all .15s;}
+.tab-btn:hover{border-color:var(--accent);color:var(--accent);}
+.tab-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+.tab-btn.active:hover{background:var(--accent-hover);border-color:var(--accent-hover);}
+.tab-pane{display:none;}
+.tab-pane.active{display:block;}
+.sr-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+.sr-kpi{background:var(--surf2);border:1px solid var(--border);border-radius:14px;padding:14px;position:relative;overflow:hidden;}
+.loading{display:flex;align-items:center;justify-content:center;padding:40px;flex-direction:column;gap:10px;color:var(--muted);font-weight:600;font-size:12px;}
+.spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;color:var(--muted);font-size:10px;font-weight:600;}
+html,body{overflow-x:hidden;max-width:100vw;}
+::selection{background-color:rgba(112,44,99,0.2);color:#0f172a;}
+:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--accent);}
+:root{scrollbar-color:#94a3b8 transparent;scrollbar-width:thin;}
+@media(max-width:768px){.wrap{padding:16px 12px;}}
+/* 목표 대비 실적 표 (덱 슬라이드 3) */
+.achv th,.achv td{text-align:right;white-space:nowrap;}
+.achv th:first-child,.achv th:nth-child(2),.achv td.tm,.achv td.rep{text-align:left;}
+.achv td.tm{font-weight:800;color:#1e293b;border-right:1px solid var(--border);}
+.achv td.grp{border-left:1px solid var(--border);}
+.achv tr.tot td{background:var(--brand-tint);font-weight:800;border-top:2px solid var(--border);}
+.achv tr.tbreak td{border-top:2px solid var(--border);}
+.zone-1{color:var(--sld-zone-1-fg);} .zone-2{color:var(--sld-zone-2-fg);} .zone-3{color:var(--sld-zone-3-fg);}
+.utab th,.utab td{text-align:right;white-space:nowrap;}
+.utab th{text-transform:none;letter-spacing:0;}
+.utab th:first-child,.utab td:first-child{text-align:left;font-weight:700;}
+.utab td.na{color:#cbd5e1;}
+.utab tr.live td{background:var(--brand-tint);}
+.utab td.total,.utab th.total{font-weight:800;border-left:1px solid var(--border);}
+/* 도넛 묶음 (슬라이드 15~18) */
+.donut-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
+.donut-item{display:flex;flex-direction:column;min-width:0;}
+.donut-cap{text-align:center;font-size:13px;font-weight:800;color:var(--text);margin-bottom:4px;font-variant-numeric:tabular-nums;}
+.donut-sub{text-align:center;font-size:11px;color:var(--muted);font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums;}
+.chart-box.donut-box{height:190px;}
+.donut-legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:10px;font-size:11px;font-weight:600;color:var(--muted);}
+.donut-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
+.cust-row{margin-bottom:14px;}
+.cust-tiles{display:flex;align-items:stretch;gap:8px;margin-bottom:10px;}
+.cust-tile{flex:1;background:var(--surf2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;text-align:center;}
+.cust-tile .lb{font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.04em;}
+.cust-tile .vl{font-size:24px;font-weight:800;color:#1e293b;font-family:var(--num-mono);font-variant-numeric:tabular-nums;line-height:1.25;}
+.cust-tile .sb{font-size:10px;color:var(--muted);font-weight:600;}
+.cust-tile.delta{background:var(--brand-tint);border-color:var(--brand-tint-2);} .cust-tile.delta .vl{color:#702C63;}
+.cust-op{align-self:center;font-size:18px;font-weight:800;color:var(--muted);}
+.cust-insight{margin-top:10px;background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:12px;font-weight:700;color:var(--text);}
+.cust-insight small{display:block;font-weight:600;color:var(--muted);font-size:11px;margin-top:2px;}
+.cust-warn{font-size:11px;color:#b45309;font-weight:600;margin-top:6px;}
+.chart-box.chart-box--short{height:150px;}
+.cust-head{font-size:12px;font-weight:700;color:var(--text);margin:-4px 0 8px;min-height:18px;font-variant-numeric:tabular-nums;}
+.cust-head small{font-weight:600;color:var(--muted);font-size:10px;margin-left:4px;}
+/* 발표 모드: 그래프·표 카드를 클릭하면 크게 띄운다(← → 이동, Esc 닫기) */
+.card:has(canvas,table):not(:has(.card)){cursor:zoom-in;transition:border-color .15s;}
+.card:has(canvas,table):not(:has(.card)):hover{border-color:var(--accent);}
+#zoomOverlay{position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;padding:2vh 2vw;}
+#zoomOverlay.open{display:flex;}
+.zoom-panel{background:var(--surf);border-radius:18px;width:100%;max-width:1600px;height:100%;max-height:960px;display:flex;flex-direction:column;padding:22px 28px;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+.zoom-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+.zoom-title{flex:1;font-size:24px;font-weight:800;color:var(--text);line-height:1.2;}
+.zoom-count{font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;}
+.zoom-btn{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--border);background:var(--surf);font-size:17px;font-weight:700;color:var(--text);cursor:pointer;}
+.zoom-btn:hover{border-color:var(--accent);color:var(--accent);}
+.zoom-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:auto;}
+.zoom-chart{position:relative;flex:1;min-height:320px;}
+.zoom-body .chart-box{height:auto;flex:1;min-height:260px;}
+.zoom-body > .g{flex:1;min-height:0;margin:0;grid-template-rows:1fr;align-items:stretch;}
+.zoom-body > .g > .chart-box{height:auto;min-height:260px;}
+.zoom-body .dealer-chips{flex:none;}
+.zoom-body .donut-grid{flex:1;min-height:0;grid-template-rows:1fr;}
+.zoom-body .donut-item{min-height:0;}
+.zoom-body .chart-box.donut-box{flex:1;height:auto;min-height:240px;}
+.zoom-body .donut-cap{font-size:22px;} .zoom-body .donut-sub{font-size:15px;} .zoom-body .donut-legend{font-size:16px;}
+.zoom-body .donut-legend i{width:14px;height:14px;}
+.zoom-body .cust-tile .vl{font-size:40px;} .zoom-body .cust-tile .lb,.zoom-body .cust-tile .sb{font-size:14px;}
+.zoom-body .cust-op{font-size:28px;}
+.zoom-body .cust-insight{font-size:18px;} .zoom-body .cust-insight small{font-size:15px;} .zoom-body .cust-warn{font-size:14px;}
+.zoom-body .cust-head{font-size:20px;margin:0;}
+.zoom-body .cust-head small,.zoom-body .cust-head .dim{font-size:14px;}
+.zoom-body table{font-size:17px;}
+.zoom-body th{font-size:13px;padding:0 12px 12px;}
+.zoom-body td{padding:13px 12px;}
+.zoom-body .mono,.zoom-body .dim{font-size:16px;}
+.zoom-body .sld-badge{font-size:13px;}
+.zoom-hint{font-size:11px;color:var(--muted);margin-top:10px;text-align:right;}
+@media(max-width:768px){.zoom-panel{padding:14px;border-radius:12px;} .zoom-title{font-size:18px;}}
+/* ── 인쇄 (2026-11-02) ─────────────────────────────────────────────────
+   A4 가로, 섹션마다 새 페이지, 카드가 페이지 경계에서 잘리지 않게.
+   Chrome/Edge는 기본으로 배경색을 안 찍어서(인쇄 대화상자 '배경 그래픽' 꺼짐)
+   print-color-adjust로 막대·도넛·강조 배경을 강제로 찍는다. */
+.print-only{display:none;}
+.tab-pane.print-show{display:block;}
+.print-show .pane-name{display:flex;}
+@page{size:A4 landscape;margin:9mm 10mm;}
+@media print{
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}
+  html,body{background:#fff!important;max-width:none!important;overflow:visible!important;}
+  .wrap{max-width:none;padding:0;}
+  .back-link,.view-toggle,#langToggleBtn,#erDisplay,#printBtn,#valToggleBtn,#zoomOverlay,.tab-nav{display:none!important;}
+  header{margin-bottom:12px;padding-bottom:10px;border-bottom:2px solid #702C63;}
+  .hbadge::before{animation:none;}
+  .print-only{display:block!important;}
+  /* 섹션은 새 페이지에서 시작, 제목만 덩그러니 남지 않게 */
+  .section-title{break-before:page;page-break-before:always;break-after:avoid;page-break-after:avoid;margin-top:0;padding-bottom:8px;border-bottom:2px solid #702C63;}
+  .card,.kpi,.qbreak-card,.cust-row,.g,.kpi-row,.qbreak-grid,table,tr{break-inside:avoid;page-break-inside:avoid;}
+  .card,.kpi,.qbreak-card,.sr-kpi,.cust-tile{box-shadow:none!important;border-color:#dcdce2!important;}
+  .card{cursor:default;}
+  .panel-box{max-height:none!important;overflow:visible!important;}
+  canvas{max-width:100%!important;}
+  /* 담당자별 상세: 탭 대신 전원을 이름과 함께 */
+  .tab-pane{display:block!important;margin-bottom:14px;padding-bottom:12px;border-bottom:1px dashed #dcdce2;}
+  .tab-pane:last-child{border-bottom:none;}
+  .pane-name{display:flex!important;}
+  .data-note{margin-bottom:12px;}
+  footer{break-inside:avoid;margin-top:16px;}
+  /* 인쇄 폭에서는 화면용 반응형 규칙이 칸을 접어버려 페이지가 낭비된다 → 화면과 같은 칸 수로 고정 */
+  .g111{grid-template-columns:repeat(3,1fr)!important;}
+  .g11{grid-template-columns:1fr 1fr!important;}
+  .g12{grid-template-columns:1fr 2fr!important;}
+  .g21{grid-template-columns:2fr 1fr!important;}
+  .kpi-4,.qbreak-grid{grid-template-columns:repeat(4,1fr)!important;}
+  .kpi-5{grid-template-columns:repeat(5,1fr)!important;}
+  .kpi-3,.sr-kpis{grid-template-columns:repeat(3,1fr)!important;}
+  .kpi-2{grid-template-columns:repeat(2,1fr)!important;}
+  .kpi-row,.g{margin-bottom:10px;gap:10px;}
+  .card{padding:12px;} .card.compact{padding:10px;}
+  .tab-pane{break-inside:avoid;page-break-inside:avoid;}
+  /* 한 페이지(A4 가로 약 726px)에 고객 분석 두 줄 / 담당자 두 명이 들어가도록 높이를 조금씩 줄인다 */
+  .cust-row{margin-bottom:8px;}
+  .chart-box.donut-box{height:150px!important;}
+  .chart-box.chart-box--short{height:112px!important;}
+  .cust-tiles{margin-bottom:6px;} .cust-tile{padding:6px 8px;} .cust-tile .vl{font-size:20px;}
+  .cust-insight{margin-top:6px;padding:6px 10px;}
+  .donut-legend{margin-top:4px;}
+  .tab-pane .sr-kpis{margin-bottom:8px;} .tab-pane .sr-kpi{padding:8px 12px;}
+  .tab-pane .card{padding:10px!important;} .tab-pane td{padding:4px 8px;}
+  .tab-pane [style*="height:150px"]{height:120px!important;}
+  .tab-pane{margin-bottom:8px;padding-bottom:8px;}
+  /* 어떤 경우에도 종이 밖으로 삐져나가거나 스크롤바가 찍히지 않게 */
+  .card,[style*="overflow-x:auto"],[style*="overflow-x: auto"]{overflow:visible!important;}
+  .g>*,.kpi-row>*{min-width:0;}
+  .wrap,.g,.kpi-row,.card{max-width:100%;}
+  table{width:100%!important;table-layout:auto;}
+  .achv th,.achv td,.utab th,.utab td{padding-left:5px;padding-right:5px;}
+}
+
+/* 인쇄 직전(_preparePrint)에 화면을 인쇄와 같은 폭·배치로 바꿔 두고 그래프를 다시 그린다.
+   인쇄 중에도 이 클래스가 유지되므로 그래프를 늘이거나 줄이지 않아 찌그러지지 않는다. */
+body.print-layout .wrap{width:1040px!important;max-width:1040px!important;margin:0 auto!important;padding:0!important;}
+body.print-layout .wrap{max-width:none;padding:0;}
+body.print-layout .back-link,body.print-layout .view-toggle,body.print-layout #langToggleBtn,body.print-layout #erDisplay,body.print-layout #printBtn,body.print-layout #valToggleBtn,body.print-layout #zoomOverlay,body.print-layout .tab-nav{display:none!important;}
+body.print-layout header{margin-bottom:12px;padding-bottom:10px;border-bottom:2px solid #702C63;}
+body.print-layout .hbadge::before{animation:none;}
+body.print-layout .print-only{display:block!important;}
+body.print-layout .section-title{break-before:page;page-break-before:always;break-after:avoid;page-break-after:avoid;margin-top:0;padding-bottom:8px;border-bottom:2px solid #702C63;}
+body.print-layout .card,body.print-layout .kpi,body.print-layout .qbreak-card,body.print-layout .cust-row,body.print-layout .g,body.print-layout .kpi-row,body.print-layout .qbreak-grid,body.print-layout table,body.print-layout tr{break-inside:avoid;page-break-inside:avoid;}
+body.print-layout .card,body.print-layout .kpi,body.print-layout .qbreak-card,body.print-layout .sr-kpi,body.print-layout .cust-tile{box-shadow:none!important;border-color:#dcdce2!important;}
+body.print-layout .card{cursor:default;}
+body.print-layout .panel-box{max-height:none!important;overflow:visible!important;}
+body.print-layout canvas{max-width:100%!important;}
+body.print-layout .tab-pane{display:block!important;margin-bottom:14px;padding-bottom:12px;border-bottom:1px dashed #dcdce2;}
+body.print-layout .tab-pane:last-child{border-bottom:none;}
+body.print-layout .pane-name{display:flex!important;}
+body.print-layout .data-note{margin-bottom:12px;}
+body.print-layout footer{break-inside:avoid;margin-top:16px;}
+body.print-layout .g111{grid-template-columns:repeat(3,1fr)!important;}
+body.print-layout .g11{grid-template-columns:1fr 1fr!important;}
+body.print-layout .g12{grid-template-columns:1fr 2fr!important;}
+body.print-layout .g21{grid-template-columns:2fr 1fr!important;}
+body.print-layout .kpi-4,body.print-layout .qbreak-grid{grid-template-columns:repeat(4,1fr)!important;}
+body.print-layout .kpi-5{grid-template-columns:repeat(5,1fr)!important;}
+body.print-layout .kpi-3,body.print-layout .sr-kpis{grid-template-columns:repeat(3,1fr)!important;}
+body.print-layout .kpi-row,body.print-layout .g{margin-bottom:10px;gap:10px;}
+body.print-layout .card{padding:12px;}
+body.print-layout .card.compact{padding:10px;}
+body.print-layout .tab-pane{break-inside:avoid;page-break-inside:avoid;}
+body.print-layout .cust-row{margin-bottom:8px;}
+body.print-layout .chart-box.donut-box{height:150px!important;}
+body.print-layout .chart-box.chart-box--short{height:112px!important;}
+body.print-layout .cust-tiles{margin-bottom:6px;}
+body.print-layout .cust-tile{padding:6px 8px;}
+body.print-layout .cust-tile .vl{font-size:20px;}
+body.print-layout .cust-insight{margin-top:6px;padding:6px 10px;}
+body.print-layout .donut-legend{margin-top:4px;}
+body.print-layout .tab-pane .sr-kpis{margin-bottom:8px;}
+body.print-layout .tab-pane .sr-kpi{padding:8px 12px;}
+body.print-layout .tab-pane .card{padding:10px!important;}
+body.print-layout .tab-pane td{padding:4px 8px;}
+body.print-layout .tab-pane [style*="height:150px"]{height:120px!important;}
+body.print-layout .tab-pane{margin-bottom:8px;padding-bottom:8px;}
+body.print-layout .card,body.print-layout [style*="overflow-x:auto"],body.print-layout [style*="overflow-x: auto"]{overflow:visible!important;}
+body.print-layout .g>*,body.print-layout .kpi-row>*{min-width:0;}
+body.print-layout .wrap,body.print-layout .g,body.print-layout .kpi-row,body.print-layout .card{max-width:100%;}
+body.print-layout table{width:100%!important;table-layout:auto;}
+body.print-layout .achv th,body.print-layout .achv td,body.print-layout .utab th,body.print-layout .utab td{padding-left:5px;padding-right:5px;}
+.dealer-chips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px;align-items:center;}
+.dchip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;border:1.5px solid var(--border);background:var(--surf);font-family:inherit;font-size:11px;font-weight:700;color:var(--text);cursor:pointer;}
+.dchip i{width:9px;height:9px;border-radius:2px;display:inline-block;}
+.dchip small{font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;}
+.dchip.on{border-color:var(--accent);background:var(--brand-tint);}
+.dchip.clear{color:var(--muted);}
+.deal-kpi .kval{font-size:20px;}
+.deal-kpi-click{cursor:pointer;transition:box-shadow .15s,transform .15s;}
+.deal-kpi-click:hover{box-shadow:0 2px 10px rgba(0,0,0,.08);}
+.deal-kpi-sel{box-shadow:0 0 0 2px var(--accent) inset;background:var(--brand-tint);}
+#valToggleBtn.on{background:#702C63!important;color:#fff!important;border-color:#702C63!important;}
+@media print{.dealer-chips .dchip.clear{display:none;}}
+.pane-name{display:none;align-items:center;gap:8px;font-size:15px;font-weight:800;color:#702C63;margin:0 0 10px;}
+.pane-name::before{content:'';width:4px;height:14px;background:#702C63;border-radius:2px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div>
+    <a class="back-link" href="index.html">← Dashboard로 돌아가기</a>
+    <h1>Sales <span>Dashboard</span></h1>
+    <div class="sub">Candela Korea · <span id="quarterSubLabel">--</span> Detail Report</div>
+  </div>
+  <div style="text-align:right">
+    <div class="hbadge" id="quarterBadge">--</div>
+    <div class="hdate" id="quarterDate">--</div>
+    <div style="margin-top:4px;font-size:10px;color:var(--muted);font-weight:600" id="genDate"></div>
+  </div>
+</header>
+
+<div class="data-note" id="dataNoteBar">집계 기준: Ship Confirm만 매출 반영 (ACT · Pending · Back up 제외)</div>
+
+<!-- 기간 선택: 연도와 분기를 각각 여러 개 고를 수 있다. 종전에는
+     Quarter / 상반기 / 하반기 / Full Year 중 하나만 골랐고, 분기는 드롭다운으로
+     하나만 볼 수 있었다. 이제 2025+2026 처럼 연도를 겹치거나 Q1+Q3 처럼
+     떨어진 분기를 함께 볼 수 있다. 분기를 하나도 안 고르면 그 연도 전체다. -->
+<!-- 대외용/내부용 - 페이지 전체에 걸친 보고 기준 전환이다(2026-11-10 영업팀 요청).
+     내부용(기본값): D-거래처/D-홀딩스/In-direct 3분류 그대로, 딜러명·홀딩스명별 breakdown까지.
+     대외용: GMPP·Cryo7를 세븐유/이노메드로 판 건만 '딜러', 나머지는 전부 '논딜러' -
+     이름별로 더 쪼갤 필요가 없다. 지금은 '거래 구분별 실적' 섹션만 이 기준을 쓰지만,
+     앞으로 다른 섹션도 달라질 수 있어 맨 위 전역 컨트롤로 둔다. -->
+<div class="view-toggle">
+  <span class="vt-cap">보고 기준</span>
+  <button class="vt-btn" id="reportViewExtBtn" onclick="setReportView('ext')" title="GMPP·Cryo7를 세븐유/이노메드로 판 건만 '딜러', 나머지는 전부 '논딜러' (일본 발표용 등 외부 자료 기준, 이름별 breakdown 없음)">대외용</button>
+  <button class="vt-btn active" id="reportViewIntBtn" onclick="setReportView('int')" title="D-거래처/D-홀딩스/In-direct 3분류 그대로, 딜러명·홀딩스명별 breakdown도 표시 (커미션/기여도 산정 기준)">내부용</button>
+</div>
+<div class="view-toggle">
+  <span class="vt-cap">연도</span>
+  <span id="yearBtns" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+</div>
+<div class="view-toggle">
+  <span class="vt-cap">분기</span>
+  <span id="quarBtns" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+  <span style="color:var(--border);margin:0 2px">|</span>
+  <button class="vt-btn" onclick="presetQuars('all')" title="Q1~Q4 전부">전체</button>
+  <button class="vt-btn" onclick="presetQuars('h1')" title="Q1+Q2">상반기</button>
+  <button class="vt-btn" onclick="presetQuars('h2')" title="Q3+Q4">하반기</button>
+</div>
+<div id="quarterBreakdown" style="display:none"><div class="qbreak-grid" id="qbreakGrid"></div></div>
+
+<!-- 분기가 끝난 뒤 "이번 분기 이렇게 했다"를 보여주는 결산 화면.
+     Target 달성 현황·파이프라인(Pending/ACT 예상)은 진행 중인 분기를 추적하는
+     지표라서 결산에는 쓰지 않는다 - 통째로 뺐다. 섹션 제목 8개도 없앴다.
+     제목마다 테두리가 깔려 화면이 잘게 쪼개져 보였고 그것만 264px를 먹었다.
+     이제 남은 건 실적 그 자체다: 얼마 / 몇 건 / 무슨 제품 / 누가. -->
+
+<!-- ① 이번 분기 실적 -->
+<div class="kpi-row kpi-4">
+  <div class="kpi k1"><div class="klabel">Total Revenue</div><div class="kval v1" id="kpi-total">--</div><div class="ksub" id="kpi-total-sub">--</div></div>
+  <div class="kpi k2"><div class="klabel">건수 (SC)</div><div class="kval v2" id="kpi-count">--</div><div class="ksub">Ship Confirmed</div></div>
+  <div class="kpi k4"><div class="klabel">1인당 생산성</div><div class="kval v4" id="kpi-prod">--</div><div class="ksub" id="kpi-prod-sub">담당자 평균</div></div>
+  <div class="kpi k3"><div class="klabel">Top Performer</div><div class="kval v3" id="kpi-top" style="font-size:18px;padding-top:4px">--</div><div class="ksub" id="kpi-top-sub">--</div></div>
+</div>
+
+<!-- ② 추이·구성 -->
+<div class="g g111">
+  <div class="card compact"><div class="ctitle" id="ct-monthly">월별 매출 추이</div><div class="chart-box"><canvas id="monthlyChart"></canvas></div></div>
+  <div class="card compact"><div class="ctitle">제품 구성비</div><div class="chart-box"><canvas id="prodChart"></canvas></div></div>
+  <div class="card compact"><div class="ctitle">월별 제품 구성 추이</div><div class="chart-box"><canvas id="prodMonthChart"></canvas></div></div>
+</div>
+
+<!-- ③ 누가 / 무엇을. 제품 표는 항목 수에 따라 길어지므로 높이를 묶고 그 안에서만 스크롤 -->
+<div class="g g11">
+  <div class="card compact"><div class="ctitle">담당자별 매출</div><div class="chart-box chart-box--tall"><canvas id="memberChart"></canvas></div></div>
+  <div class="card compact"><div class="ctitle">제품별 매출 · 건수</div><div class="panel-box" id="productTable"><div class="loading"><div class="spinner"></div></div></div></div>
+</div>
+
+<!-- ⑤~⑧ Top Sales Meeting 덱(2026 H2) 슬라이드 3·6~18을 옮긴 영역.
+     2026년부터는 이 대시보드의 Ship Confirm 실데이터, 2019~2025년은 Firestore
+     settings/history 문서(덱 수치)를 붙여 쓴다. 문서가 없으면 2026만 보인다.
+     대수는 본체만 센다 - HP(GMPP)/HP(GMP)/Hand Piece 같은 추가 핸드피스는 제외. -->
+<div class="section-title"><b id="st-achv-ko" style="font-weight:800">목표 대비 실적</b> <span>Achievement vs Target</span></div>
+<div class="card" style="margin-bottom:14px;overflow-x:auto"><div id="achvTable"><div class="loading"><div class="spinner"></div></div></div></div>
+
+<!-- 거래 구분별 실적 (2026-11-03 영업팀 요청): D-거래처 / D-홀딩스 / In-direct,
+     In-direct는 대리점을 눌러 전체 구성 안에서 비교. 위 연도·분기 선택을 그대로 따른다. -->
+<div class="section-title"><b id="st-deal-ko" style="font-weight:800">거래 구분별 실적</b> <span>Deal Type</span></div>
+<div class="kpi-row kpi-3" id="dealKpis"></div>
+<div class="g g12">
+  <div class="card compact"><div class="ctitle" id="ct-dealShare">거래 구분 비중</div><div class="chart-box chart-box--tall"><canvas id="dealShareChart"></canvas></div></div>
+  <div class="card compact"><div class="ctitle" id="ct-dealMonth">월별 거래 구분 매출</div><div class="chart-box chart-box--tall"><canvas id="dealMonthChart"></canvas></div></div>
+</div>
+<!-- 딜러명·홀딩스명별 breakdown - 내부용 전용(대외용은 '딜러이름 나눌 필요 없이' 딜러/논딜러
+     2분류만 보므로 통째로 숨긴다, 2026-11-10 영업팀 요청). renderDealType()에서 토글. -->
+<div id="dealerBreakdownWrap">
+<div class="card compact" style="margin-bottom:14px">
+  <div class="ctitle" id="ct-indirect">딜러 대리점별 매출</div>
+  <div class="dealer-chips" id="indirectChips"></div>
+  <div class="g g12" style="margin:0">
+    <div class="chart-box chart-box--tall"><canvas id="indirectBarChart"></canvas></div>
+    <div class="chart-box chart-box--tall"><canvas id="indirectMonthChart"></canvas></div>
+  </div>
+</div>
+<div class="card compact" style="margin-bottom:14px">
+  <div class="ctitle" id="ct-holdings">홀딩스 사별 매출</div>
+  <div class="dealer-chips" id="holdingsChips"></div>
+  <div class="g g12" style="margin:0">
+    <div class="chart-box chart-box--tall"><canvas id="holdingsBarChart"></canvas></div>
+    <div class="chart-box chart-box--tall"><canvas id="holdingsMonthChart"></canvas></div>
+  </div>
+</div>
+</div>
+
+<div class="section-title"><b id="st-unit-ko" style="font-weight:800">판매 대수 추이</b> <span>Unit Sales Trend</span></div>
+<div class="data-note" id="histNote" style="display:none"></div>
+<div class="card compact" style="margin-bottom:14px">
+  <div class="ctitle" id="ct-yearUnits">제품별 연간 판매 대수</div>
+  <div id="yearUnitTable" style="overflow-x:auto"></div>
+</div>
+<div class="kpi-row kpi-4" id="avgQtrTiles"></div>
+<div class="g g11">
+  <div class="card compact"><div class="ctitle" id="ct-qtrTrend">분기별 대수 추이 · Gentle / VBP / Picoway</div><div class="chart-box chart-box--tall"><canvas id="qtrTrendChart"></canvas></div></div>
+  <div class="card compact"><div class="ctitle" id="ct-qtrAll">분기별 전체 대수 추이</div><div class="chart-box chart-box--tall"><canvas id="qtrAllChart"></canvas></div></div>
+</div>
+<div class="g g111">
+  <div class="card compact"><div class="ctitle">Gentle Series</div><div class="chart-box"><canvas id="qtrGentleChart"></canvas></div></div>
+  <div class="card compact"><div class="ctitle">Vbeam Series</div><div class="chart-box"><canvas id="qtrVbpChart"></canvas></div></div>
+  <div class="card compact"><div class="ctitle">Picoway</div><div class="chart-box"><canvas id="qtrPicoChart"></canvas></div></div>
+</div>
+
+<div class="section-title"><b id="st-mix-ko" style="font-weight:800">제품 믹스 · 연도 비교</b> <span>Unit &amp; Volume Mix</span></div>
+<div class="g g12">
+  <div class="card compact"><div class="ctitle" id="ct-unitMix">대수 구성비</div><div class="chart-box chart-box--tall"><canvas id="unitMixChart"></canvas></div></div>
+  <div class="card compact"><div class="ctitle" id="ct-yearCmp">연도별 제품 대수 비교</div><div class="chart-box chart-box--tall"><canvas id="yearCmpChart"></canvas></div></div>
+</div>
+<!-- 슬라이드 15: 연도별 금액 구성 도넛 -->
+<div class="card compact" style="margin-bottom:14px">
+  <div class="ctitle" id="ct-volDonut">연도별 금액 구성</div>
+  <div class="donut-grid" id="volDonuts"></div>
+  <div class="donut-legend" id="volDonutLegend"></div>
+</div>
+<div class="card compact" style="margin-bottom:14px">
+  <div class="ctitle" id="ct-volShare">연도별 제품 금액 비중</div>
+  <div id="volShareTable" style="overflow-x:auto"></div>
+</div>
+
+<!-- 슬라이드 16~18: 분석마다 한 줄 - 왼쪽 요약(전→후, 비율 막대, 인사이트) / 오른쪽 연도별 도넛 -->
+<div class="section-title"><b id="st-cust-ko" style="font-weight:800">고객 분석</b> <span>Account &amp; Customer</span></div>
+<div id="custRows"></div>
+
+<!-- ④ 담당자별 상세 - 여기부터는 한 화면 밖. 필요할 때 내려보는 영역이다 -->
+<div class="section-title">담당자별 상세 <span>Rep Detail</span></div>
+<div class="card" style="margin-bottom:14px">
+  <div class="tab-nav" id="memberTabNav"></div>
+  <div id="memberTabContent"><div class="loading"><div class="spinner"></div></div></div>
+</div>
+
+<footer>
+  <span>Source: Firebase Firestore · 실시간 연동 · SC 기준</span>
+  <span>Candela Korea Sales Ops</span>
+</footer>
+</div>
+
+<div style="position:fixed;top:16px;right:16px;z-index:9999;display:flex;align-items:center;gap:8px;">
+  <div id="erDisplay" style="padding:5px 12px;border-radius:20px;border:1.5px solid #e5e8eb;background:#0f172a;font-weight:700;font-size:11px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:4px;box-shadow:0 2px 8px rgba(0,0,0,.2)"><span style="color:#64748b">ER</span><span id="erValue" style="color:#e2e8f0">₩1,389</span></div>
+  <button id="valToggleBtn" onclick="toggleValues()" title="그래프에 수치를 항상 표시 / 숨김 (캡처용)" style="padding:6px 12px;border-radius:20px;border:1.5px solid #e5e8eb;background:white;cursor:pointer;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.1)">🔢 수치 표시</button>
+  <button id="printBtn" onclick="_preparePrint();requestAnimationFrame(()=>setTimeout(()=>window.print(),120))" style="padding:6px 12px;border-radius:20px;border:1.5px solid #e5e8eb;background:white;cursor:pointer;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.1)">🖨 Print</button>
+  <button id="langToggleBtn" onclick="toggleLang()" style="padding:6px 14px;border-radius:20px;border:1.5px solid #e5e8eb;background:white;cursor:pointer;font-weight:700;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);">🇺🇸 EN</button>
+</div>
+<div id="zoomOverlay" role="dialog" aria-modal="true" aria-labelledby="zoomTitle">
+  <div class="zoom-panel">
+    <div class="zoom-head">
+      <div class="zoom-title" id="zoomTitle"></div>
+      <span class="zoom-count" id="zoomCount"></span>
+      <button class="zoom-btn" onclick="zoomStep(-1)" title="이전 (←)" aria-label="이전">‹</button>
+      <button class="zoom-btn" onclick="zoomStep(1)" title="다음 (→)" aria-label="다음">›</button>
+      <button class="zoom-btn" onclick="closeZoom()" title="닫기 (Esc)" aria-label="닫기">✕</button>
+    </div>
+    <div class="zoom-body" id="zoomBody"></div>
+    <div class="zoom-hint" id="zoomHint"></div>
+  </div>
+</div>
+
+<script>
+let _lang = localStorage.getItem('lang')||'ko';
+function t(ko,en){return _lang==='en'?en:ko;}
+function toggleLang(){_lang=_lang==='ko'?'en':'ko';localStorage.setItem('lang',_lang);applyLang();if(_loaded.s&&_loaded.t&&_loaded.q)render(_sales,_targets,_qTargets);}
+function applyLang(){
+  if(typeof _syncValBtn==='function') _syncValBtn();
+  document.getElementById('langToggleBtn').textContent=_lang==='ko'?'🇺🇸 EN':'🇰🇷 KO';
+  const nb=document.getElementById('dataNoteBar');
+  if(nb) nb.textContent=t('집계 기준: Ship Confirm만 매출 반영 (ACT · Pending · Back up 제외)','Revenue basis: Ship Confirm only (ACT·Pending·Back up excluded)');
+}
+
+const firebaseConfig={apiKey:"AIzaSyDpdX6I7fkE1m9jQDARg5l4Skv3vhD7iyI",authDomain:"sales-dashboard-d0d13.firebaseapp.com",projectId:"sales-dashboard-d0d13",storageBucket:"sales-dashboard-d0d13.firebasestorage.app",messagingSenderId:"870275096697",appId:"1:870275096697:web:cd7373b77358681e21b4a8"};
+if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+const db=firebase.firestore();
+const auth=firebase.auth();
+
+function getCurrentQuarter(){const now=new Date(),m=now.getMonth()+1,y=now.getFullYear();return `${y} ${m<=3?'Q1':m<=6?'Q2':m<=9?'Q3':'Q4'}`;}
+let QUARTER=new URLSearchParams(window.location.search).get('quarter')||getCurrentQuarter();
+const QM={Q1:['01','03'],Q2:['04','06'],Q3:['07','09'],Q4:['10','12']};
+const QM_M={Q1:[1,2,3],Q2:[4,5,6],Q3:[7,8,9],Q4:[10,11,12]};
+const MKO={1:'1월',2:'2월',3:'3월',4:'4월',5:'5월',6:'6월',7:'7월',8:'8월',9:'9월',10:'10월',11:'11월',12:'12월'};
+const MEN={1:'Jan',2:'Feb',3:'Mar',4:'Apr',5:'May',6:'Jun',7:'Jul',8:'Aug',9:'Sep',10:'Oct',11:'Nov',12:'Dec'};
+let YR, QK, MS, ME, Q_MONTHS;
+function deriveQuarterParts(){
+  [YR,QK]=QUARTER.split(' ');
+  [MS,ME]=QM[QK]||['01','03'];
+  Q_MONTHS=QM_M[QK]||[1,2,3];
+}
+deriveQuarterParts();
+
+// [분기 이동] 이 리포트가 열려있는 대시보드의 분기 목록(settings/layout)을 그대로 따라감 — 못 받아오면 QUARTER 하나만 표시
+let _availableQuarters=[];
+
+// ── 기간 선택 ─────────────────────────────────────────────────────────
+// 연도와 분기를 각각 집합으로 들고, 둘의 조합이 곧 집계 대상 분기다.
+// 분기를 하나도 고르지 않으면 그 연도 전체(Q1~Q4)로 본다.
+let _selYears = new Set([YR]);
+let _selQuars = new Set([QK]);
+const ALL_Q = ['Q1','Q2','Q3','Q4'];
+
+// 보고 기준(대외용/내부용) - 페이지 전체에 걸친 전역 상태(2026-11-10 영업팀 요청).
+// 내부용(기본값) : D-거래처/D-홀딩스/In-direct 3분류, 딜러명·홀딩스명별 breakdown까지.
+// 대외용         : GMPP·Cryo7를 세븐유/이노메드로 판 건만 '딜러', 나머지는 전부 '논딜러'.
+// 지금은 '거래 구분별 실적' 섹션만 이 기준을 쓰지만, 앞으로 다른 섹션도 이 기준에 따라
+// 완전히 다르게 보여줄 수 있어 맨 위 전역 토글로 둔다.
+let _reportView='int';
+function setReportView(v){
+  if(v===_reportView) return;
+  _reportView=v;
+  document.getElementById('reportViewExtBtn')?.classList.toggle('active', v==='ext');
+  document.getElementById('reportViewIntBtn')?.classList.toggle('active', v==='int');
+  if(_loaded.s&&_loaded.t&&_loaded.q){ renderDealType(_sales); if(typeof _zoomIdx!=='undefined'&&_zoomIdx>=0) renderZoom(); }
+}
+
+// 거래구분(D-거래처/D-홀딩스/In-direct) KPI 카드를 누르면 Q1~Q4 분기 버튼처럼 리포트
+// 전체가 그 구분만으로 다시 그려진다(2026-11-03 영업팀 요청) - render()의 최상단에서
+// salesData 자체를 걸러내므로 모든 섹션에 그대로 퍼진다. 내부용 전용(대외용은 이름별로
+// 쪼개 볼 필요가 없다는 요청이라 적용 안 함).
+let _dealTypeSel=null;
+function toggleDealTypeSel(key){
+  _dealTypeSel = (_dealTypeSel===key) ? null : key;
+  _indirectSel.clear(); _holdingsSel.clear();   // 상위 구분을 바꾸면 하위 딜러 선택은 초기화
+  if(_loaded.s&&_loaded.t&&_loaded.q) render(_sales,_targets,_qTargets);
+}
+function clearDealFilter(){
+  _dealTypeSel=null; _indirectSel.clear(); _holdingsSel.clear();
+  if(_loaded.s&&_loaded.t&&_loaded.q) render(_sales,_targets,_qTargets);
+}
+
+function availableYears(){
+  const ys = new Set((_availableQuarters.length?_availableQuarters:[QUARTER]).map(q=>q.split(' ')[0]));
+  ys.add(YR);                        // URL로 들어온 분기의 연도는 목록에 없어도 고를 수 있어야 한다
+  return [...ys].sort();
+}
+function selectedQuarters(){
+  const qs = _selQuars.size ? ALL_Q.filter(q=>_selQuars.has(q)) : ALL_Q;
+  const out = [];
+  [..._selYears].sort().forEach(y => qs.forEach(q => out.push(`${y} ${q}`)));
+  return out;
+}
+// 월별 차트의 가로축. 연도를 여러 개 고르면 같은 월이 겹치므로 'YYYY-MM'으로 구분한다.
+function selectedMonthKeys(){
+  const out = [];
+  selectedQuarters().forEach(fq => {
+    const [y,qk] = fq.split(' ');
+    (QM_M[qk]||[]).forEach(m => out.push(`${y}-${String(m).padStart(2,'0')}`));
+  });
+  return [...new Set(out)].sort();
+}
+function monthLabel(key){
+  const [y,m] = key.split('-');
+  const base = _lang==='en' ? MEN[parseInt(m,10)] : MKO[parseInt(m,10)];
+  return _selYears.size>1 ? `${y.slice(2)}.${base}` : base;   // 연도가 여럿일 때만 연도를 붙인다
+}
+function periodLabel(){
+  const ys = [..._selYears].sort();
+  const qs = ALL_Q.filter(q=>_selQuars.has(q));
+  const qL = (qs.length===0 || qs.length===4) ? t('전체','Full Year')
+           : (qs.length===2 && qs[0]==='Q1' && qs[1]==='Q2') ? t('상반기','H1')
+           : (qs.length===2 && qs[0]==='Q3' && qs[1]==='Q4') ? t('하반기','H2')
+           : qs.join('+');
+  return `${ys.join('+')} ${qL}`;
+}
+
+function buildPeriodBtns(){
+  const yb = document.getElementById('yearBtns');
+  if(yb) yb.innerHTML = availableYears().map(y =>
+    `<button class="vt-btn${_selYears.has(y)?' active':''}" onclick="toggleYear('${y}')">${y}${t('년','')}</button>`).join('');
+  const qb = document.getElementById('quarBtns');
+  if(qb) qb.innerHTML = ALL_Q.map(q =>
+    `<button class="vt-btn${_selQuars.has(q)?' active':''}" onclick="toggleQuar('${q}')">${q}</button>`).join('');
+}
+function toggleYear(y){
+  if(_selYears.has(y)){ if(_selYears.size===1) return; _selYears.delete(y); }   // 최소 한 해는 남긴다
+  else _selYears.add(y);
+  applyPeriod();
+}
+function toggleQuar(q){
+  if(_selQuars.has(q)) _selQuars.delete(q); else _selQuars.add(q);              // 0개 = 연 전체
+  applyPeriod();
+}
+function presetQuars(kind){
+  _selQuars = new Set(kind==='h1'?['Q1','Q2']:kind==='h2'?['Q3','Q4']:ALL_Q);
+  applyPeriod();
+}
+// 요약 카드를 눌러 그 분기만 보게 한다
+function pickOnly(fq){
+  const [y,q] = fq.split(' ');
+  _selYears = new Set([y]); _selQuars = new Set([q]);
+  applyPeriod();
+}
+function applyPeriod(){
+  buildPeriodBtns();
+  updateHeaderLabels();
+  updateER();
+  if(_loaded.s&&_loaded.t&&_loaded.q) render(_sales,_targets,_qTargets);
+}
+function updateHeaderLabels(){
+  const label = periodLabel();
+  const mk = selectedMonthKeys();
+  const span = mk.length ? `${mk[0].replace('-','.')} — ${mk[mk.length-1].replace('-','.')}` : '';
+  document.getElementById('pageTitle').textContent   = `Detail Report · ${label} · Candela Korea`;
+  document.getElementById('quarterBadge').textContent    = label;
+  document.getElementById('quarterSubLabel').textContent = label;
+  document.getElementById('quarterDate').textContent     = span;
+}
+function updateER(){
+  // 선택한 분기 중 환율이 설정된 첫 분기를 쓴다
+  const withEr = selectedQuarters().find(q => (typeof _qTargets!=='undefined') && _qTargets?.[q]?.er);
+  _er = (withEr && _qTargets[withEr].er) || 1389;
+  const el=document.getElementById('erValue'); if(el) el.textContent='₩'+_er.toLocaleString();
+}
+
+document.getElementById('genDate').textContent=`Generated: ${new Date().toLocaleDateString('ko-KR')}`;
+updateHeaderLabels();
+buildPeriodBtns();
+
+let _er=1389;
+const fmt억=v=>v>=100000000?`₩${(v/100000000).toFixed(2)}억`:`₩${Math.round(v/10000).toLocaleString()}만`;
+const fmtFull=v=>`₩ ${Number(v).toLocaleString()}`;
+const fmtUSD=v=>v>=1000000?`$${(v/1000000).toFixed(2)}M`:`$${Math.round(v/1000).toLocaleString()}K`;
+const fmtA=krw=>_lang==='en'?fmtUSD(krw/_er):fmt억(krw);
+const fmtAF=krw=>_lang==='en'?`$ ${Math.round(krw/_er).toLocaleString()}`:fmtFull(krw);
+const toChart=v=>_lang==='en'?parseFloat((v/_er/1000000).toFixed(3)):parseFloat((v/100000000).toFixed(3));
+const unitSuffix=()=>_lang==='en'?'M':'억';
+// Candela 덱 색 기반 (퍼플·핑크·회색·모브). 순수 퍼플 단계만 쓰면 제품끼리 구분이 안 돼서 명도를 벌렸다.
+const COLORS=['#702C63','#E07BB8','#8A8C8B','#D4B3CC','#3A1533','#A6228C','#C4A0BC','#B5B5B5','#8E4A82','#E3D5E0'];
+const MC=['#702C63','#E07BB8','#8A8C8B','#D4B3CC','#3A1533','#A6228C','#C4A0BC','#8E4A82'];
+const TT={backgroundColor:'#fff',borderColor:'#e4e6eb',borderWidth:1,padding:10,titleColor:'#1a1a2e',bodyColor:'#1a1a2e'};
+// ── 그래프 수치 항상 표시 (캡처용, 2026-11-03) ───────────────────────────
+// 우상단 '🔢 수치 표시' 버튼으로 켜고 끈다(브라우저에 기억). 켜면 막대 위·꺾은선 점 위·도넛 조각 안에
+// 값이 찍힌다. 추세선과, 자체 라벨이 있는 그래프(고객 분석 도넛·비율 막대)는 건너뛴다.
+let _showValues=(()=>{try{return localStorage.getItem('showValues')==='1';}catch(e){return false;}})();
+const _lumHex=hex=>{const h=String(hex||'#ffffff').replace('#','');if(h.length<6)return 1;return (0.299*parseInt(h.slice(0,2),16)+0.587*parseInt(h.slice(2,4),16)+0.114*parseInt(h.slice(4,6),16))/255;};
+const _numFmt=v=>{const n=+v;if(!isFinite(n))return '';if(Number.isInteger(n))return n.toLocaleString();return Math.abs(n)>=100?Math.round(n).toLocaleString():Math.abs(n)>=10?n.toFixed(1):n.toFixed(2);};
+// 도넛의 작은 조각 라벨을 바깥으로 빼서 지시선과 함께 그린다. items=[{arc,text}]
+function _drawOutsideArcLabels(ch,items,fs){
+  if(!items.length) return;
+  const ctx=ch.ctx, a=ch.chartArea, cx=(a.left+a.right)/2, cy=(a.top+a.bottom)/2;
+  const pts=items.map(it=>{const p=it.arc.getProps(['startAngle','endAngle','outerRadius'],true);
+    const mid=(p.startAngle+p.endAngle)/2, r=p.outerRadius;
+    // 12시 근처 작은 조각이 위로 몰리므로, 라벨은 도넛 좌·우 바깥 세로 줄에 세운다
+    const right=Math.cos(mid)>=0;
+    return {...it,mid,r,x0:cx+Math.cos(mid)*r,y0:cy+Math.sin(mid)*r,x1:cx+(right?1:-1)*(r+12),y:cy+Math.sin(mid)*(r+6),right};});
+  ['L','R'].forEach(side=>{   // 같은 쪽 라벨끼리 세로 간격 확보
+    const arr=pts.filter(p=>(side==='R')===p.right).sort((u,v)=>u.y-v.y);
+    if(arr.length&&arr[0].y<fs/2+2) arr[0].y=fs/2+2;   // 맨 위 라벨이 캔버스 위로 잘리지 않게
+    for(let i=1;i<arr.length;i++) if(arr[i].y-arr[i-1].y<fs+3) arr[i].y=arr[i-1].y+fs+3;
+    const over=arr.length?arr[arr.length-1].y-(a.bottom-fs/2):0; if(over>0) arr.forEach(p=>p.y-=over);   // 아래로 넘치면 전체를 올림
+  });
+  ctx.save(); ctx.font=`700 ${fs}px 'Pretendard Variable',sans-serif`; ctx.textBaseline='middle'; ctx.lineWidth=1;
+  pts.forEach(p=>{
+    const xEnd=p.x1+(p.right?6:-6);
+    ctx.strokeStyle='#94a3b8'; ctx.beginPath(); ctx.moveTo(p.x0,p.y0); ctx.lineTo(p.x1,p.y); ctx.lineTo(xEnd,p.y); ctx.stroke();
+    ctx.fillStyle='#1e293b'; ctx.textAlign=p.right?'left':'right'; ctx.fillText(p.text,xEnd+(p.right?3:-3),p.y);
+  });
+  ctx.restore();
+}
+// 도넛 여백: 수치 표시가 꺼져 있거나 바깥으로 뺄 작은 조각이 없으면 여백 없음
+function _donutPad(chart,lgR){
+  if(!_showValues) return 4;
+  const ds=chart.data.datasets[0]||{data:[]}, tot=(ds.data||[]).reduce((a,v)=>a+(+v||0),0);
+  const seg=chart.config.options&&chart.config.options.plugins&&chart.config.options.plugins.segLabels;
+  const thr=seg?(seg.min>1?-1:(seg.min||0.06)):0.06;
+  const small=tot>0?(ds.data||[]).map((v,i)=>({v:+v,i})).filter(o=>o.v>0&&o.v/tot<thr):[];
+  if(!small.length) return 4;
+  // 바깥 라벨 글자 크기는 도넛 반지름에 비례하므로(확대 화면에선 커짐) 실제 글자 폭을 재서 자리를 잡는다
+  const W=chart.width||300, H=chart.height||200, ctx=chart.ctx;
+  // 조각은 12시부터 시계 방향 - 각 작은 조각의 가운데 각도로 라벨이 왼쪽/오른쪽 어디에 붙을지 미리 계산
+  let cum=0; const sideOf={};
+  (ds.data||[]).forEach((v,i)=>{const f=tot?(+v||0)/tot:0; const mid=-Math.PI/2+2*Math.PI*(cum+f/2); sideOf[i]=Math.cos(mid)>=0?'R':'L'; cum+=f;});
+  const texts={L:[],R:[]};
+  small.forEach(o=>texts[sideOf[o.i]].push(`${chart.data.labels[o.i]} ${Math.round(o.v/tot*100)}%`));
+  let L=texts.L.length?60:8, R=texts.R.length?60:8;
+  for(let k=0;k<3;k++){
+    const r=Math.max(20,Math.min(W-L-R,H-16)/2);
+    const fs=Math.max(9,Math.round(r/9),Math.min(14,Math.round(W/75))-1);
+    ctx.save(); ctx.font=`700 ${fs}px 'Pretendard Variable',sans-serif`;
+    const w=arr=>arr.length?Math.min(Math.round(W*0.32),Math.round(Math.max(...arr.map(t=>ctx.measureText(t).width))+28)):8;
+    L=w(texts.L); R=w(texts.R); ctx.restore();
+  }
+  return {left:L,right:lgR?8:R,top:8,bottom:8};
+}
+const valueLabelPlugin={id:'valueLabels',
+  afterDatasetsDraw(ch,_a,opts){
+    if(!_showValues||(opts&&opts.display===false)) return;
+    ch.$sideY={};
+    const ctx=ch.ctx, fs=Math.max(9,Math.min(14,Math.round((ch.width||400)/75)));
+    const fmtOf=ds=>ds._fmt||(opts&&opts.fmt)||_numFmt;
+    ctx.save(); ctx.font=`700 ${fs}px 'Pretendard Variable',sans-serif`;
+    ch.data.datasets.forEach((ds,di)=>{
+      if(ds._trend||!ch.isDatasetVisible(di)) return;
+      const meta=ch.getDatasetMeta(di), fmt=fmtOf(ds);
+      if(meta.type==='doughnut'||meta.type==='pie'){
+        if((ch.config.plugins||[]).some(pl=>pl&&pl.id==='segLabels')) return;   // 자체 라벨 있음
+        const tot=ds.data.reduce((a,v)=>a+(+v||0),0); if(!tot) return;
+        ctx.textAlign='center'; ctx.textBaseline='middle'; const outside=[];
+        meta.data.forEach((arc,i)=>{const v=+ds.data[i]; if(!v||!ch.getDataVisibility(i)) return;
+          if(v/tot<0.06){ outside.push({arc,text:`${ch.data.labels[i]} ${fmt(v,i)}`}); return; }   // 작은 조각은 바깥으로
+          const bg=Array.isArray(ds.backgroundColor)?ds.backgroundColor[i]:ds.backgroundColor;
+          ctx.fillStyle=_lumHex(bg)<0.62?'#fff':'#1e293b'; const pt=arc.tooltipPosition(); ctx.fillText(fmt(v,i),pt.x,pt.y);});
+        ctx.restore(); _drawOutsideArcLabels(ch,outside,Math.max(9,fs-1)); ctx.save(); ctx.font=`700 ${fs}px 'Pretendard Variable',sans-serif`;
+        return;
+      }
+      const horiz=ch.options.indexAxis==='y', sc=ch.options.scales||{};
+      const stacked=!!((sc.x&&sc.x.stacked)||(sc.y&&sc.y.stacked));
+      meta.data.forEach((el,i)=>{
+        const v=ds.data[i]; if(v==null||!isFinite(+v)||+v===0) return;
+        if(meta.type==='bar'){
+          const bg=Array.isArray(ds.backgroundColor)?ds.backgroundColor[i]:ds.backgroundColor;
+          if(stacked){
+            const pr=el.getProps(['width','height','base','x','y'],true);
+            const size=horiz?Math.abs(pr.x-pr.base):Math.abs(pr.base-pr.y);
+            if(size<fs+4){   // 칸이 좁으면 막대 오른쪽 바깥에 작은 글씨로 (같은 막대 안에서 겹치지 않게 아래로 밀기)
+              const c=el.getCenterPoint(), sfs=Math.max(8,fs-2), half=(pr.width||el.width||0)/2;
+              ch.$sideY=ch.$sideY||{}; const key=di+'|'+i, col='c'+i; let y=c.y;
+              const last=ch.$sideY[col]; if(last!==undefined&&Math.abs(last-y)<sfs+2) y=last-(sfs+2);
+              ch.$sideY[col]=y;
+              ctx.save(); ctx.font=`700 ${sfs}px 'Pretendard Variable',sans-serif`; ctx.textAlign='left'; ctx.textBaseline='middle';
+              ctx.fillStyle=(typeof bg==='string'&&bg.startsWith('#'))?bg.slice(0,7):'#1e293b';
+              if(!horiz) ctx.fillText(fmt(+v,i),c.x+half+3,y); else { ctx.textAlign='center'; ctx.fillText(fmt(+v,i),c.x,c.y-(pr.height||10)/2-sfs/2-1); }
+              ctx.restore(); return;
+            }
+            const c=el.getCenterPoint(); ctx.textAlign='center'; ctx.textBaseline='middle';
+            const faded=typeof bg==='string'&&bg.length===9;   // 대리점 선택 시 흐리게 한 구간(#rrggbbaa)은 진한 글씨
+            ctx.fillStyle=(faded||(typeof bg==='string'&&bg.startsWith('#')&&_lumHex(bg)>=0.62))?'#1e293b':'#fff'; ctx.fillText(fmt(+v,i),c.x,c.y);
+          } else {
+            ctx.fillStyle='#1e293b';
+            if(horiz){ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(fmt(+v,i),el.x+4,el.y);}
+            else {ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(fmt(+v,i),el.x,el.y-3);}
+          }
+        } else if(meta.type==='line'){
+          const withBars=ch.data.datasets.some((d2,j)=>ch.getDatasetMeta(j).type==='bar');
+          ctx.textAlign='center'; ctx.textBaseline=withBars?'top':'bottom';
+          if(withBars){ ctx.fillStyle=(typeof ds.borderColor==='string'&&ds.borderColor.startsWith('#'))?ds.borderColor:'#1e293b'; ctx.fillText(fmt(+v,i),el.x,el.y+7); return; }
+          ctx.fillStyle=(typeof ds.borderColor==='string'&&ds.borderColor.startsWith('#'))?ds.borderColor:'#1e293b';
+          ctx.fillText(fmt(+v,i),el.x,el.y-6);
+        }
+      });
+    });
+    ctx.restore();
+  }};
+Chart.register(valueLabelPlugin);
+Chart.defaults.scales.linear.grace='8%';   // 막대 위 수치가 잘리지 않게 위쪽 여유
+function _syncValBtn(){const b=document.getElementById('valToggleBtn'); if(b){b.classList.toggle('on',_showValues); b.textContent=_showValues?t('🔢 수치 켜짐','🔢 Values on'):t('🔢 수치 표시','🔢 Show values');}}
+function toggleValues(){
+  _showValues=!_showValues; try{localStorage.setItem('showValues',_showValues?'1':'0');}catch(e){}
+  _syncValBtn();
+  if(_loaded&&_loaded.s&&_loaded.t&&_loaded.q){ render(_sales,_targets,_qTargets); return; }   // 설정이 데이터에 따라 달라지는 그래프까지 새로
+  Object.values(Chart.instances||{}).forEach(c=>{try{c.update('none');}catch(e){}});
+}
+Chart.defaults.color='#64748b';Chart.defaults.font.family="'Pretendard Variable', ui-sans-serif, system-ui, sans-serif";Chart.defaults.font.size=11;
+const CI={};
+const CFG={};   // 발표 모드에서 같은 그래프를 크게 다시 그리려고 설정을 보관
+function mkChart(id,cfg){if(cfg&&(cfg.type==='doughnut'||cfg.type==='pie')){const o=cfg.options||(cfg.options={});const lgR=o.plugins&&o.plugins.legend&&o.plugins.legend.display!==false&&o.plugins.legend.position==='right';   // 범례가 오른쪽이면 오른쪽 여백은 범례 몫
+  o.layout={...(o.layout||{}),padding:c=>_donutPad(c.chart,lgR)};}CFG[id]=cfg;if(CI[id])CI[id].destroy();const el=document.getElementById(id);if(el)CI[id]=new Chart(el,cfg);}
+
+function render(salesData,memberTargets,qTargets){
+  // 거래구분 KPI 카드·딜러/홀딩스 칩을 고르면 Q1~Q4 분기 버튼과 똑같이 리포트 전체를
+  // 그 조건으로만 다시 그린다(2026-11-03 영업팀 요청, 내부용 전용) - 여기서 한 번만
+  // salesData를 걸러내면 아래 모든 섹션(renderDeck이 부르는 것들 포함)에 그대로 퍼진다.
+  if(_reportView==='int'){
+    if(_indirectSel.size) salesData=salesData.filter(d=>_indirectSel.has(String(d.dealerName||'').trim()));
+    else if(_holdingsSel.size) salesData=salesData.filter(d=>_holdingsSel.has(String(d.dealerName||'').trim()));
+    else if(_dealTypeSel) salesData=salesData.filter(d=>dealTypeOf(d)===_dealTypeSel);
+  }
+  const SC=['Ship Confirm'];
+  const selQs = selectedQuarters();
+  const scData = salesData.filter(d => selQs.includes(d.quarter) && SC.includes(d.status));
+  const months = selectedMonthKeys();
+
+  // 분기를 여러 개 보고 있으면 분기별 요약 카드를 띄운다(누르면 그 분기만 보기)
+  const bd = document.getElementById('quarterBreakdown');
+  const grid = document.getElementById('qbreakGrid');
+  if(bd && grid){
+    bd.style.display = selQs.length>1 ? 'block' : 'none';
+    if(selQs.length>1){
+      grid.innerHTML = selQs.map(fq=>{
+        const rows = salesData.filter(d=>d.quarter===fq && SC.includes(d.status));
+        const tot = rows.reduce((s,d)=>s+(d.priceKRW||0),0);
+        return `<div class="qbreak-card" data-q="${fq}" onclick="pickOnly('${fq}')" title="${fq}만 보기">
+          <div style="font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px">${fq}</div>
+          <div style="font-weight:800;font-size:22px;color:#1e293b;line-height:1;margin-bottom:3px;font-variant-numeric:tabular-nums;font-family:var(--num-mono)">${tot>0?fmtA(tot):'-'}</div>
+          <div style="font-size:10px;color:var(--muted)">${rows.length}건</div>
+        </div>`;}).join('');
+    }
+  }
+  // 거래구분/딜러/홀딩스 필터가 걸려 있으면 눈에 띄게 알리고 바로 풀 수 있게 한다
+  // (2026-11-03 영업팀 요청 기능 - 안 그러면 리포트 전체 숫자가 왜 줄었는지 알기 어렵다).
+  const dealFilterLabel = _reportView==='int'
+    ? (_indirectSel.size ? [...(_indirectSel)].map(dealerDisp).join(', ')
+       : _holdingsSel.size ? [...(_holdingsSel)].join(', ')
+       : _dealTypeSel ? dealLabel(_dealTypeSel) : '')
+    : '';
+  document.getElementById('dataNoteBar').innerHTML =
+    t(`집계 기준: ${periodLabel()} · Ship Confirm만 (ACT · Pending · Back up 제외)`,
+      `Revenue basis: ${periodLabel()} · Ship Confirm only`)
+    + (dealFilterLabel ? ` · <b>${t('필터','Filter')}: ${dealFilterLabel}</b> <a href="javascript:void(0)" onclick="clearDealFilter()" style="text-decoration:underline">${t('전체 보기','Show all')}</a>` : '');
+
+  // 이 보고서는 분기가 끝난 뒤 결산으로 보는 화면이라 Ship Confirm만 집계한다.
+  // ACT·Pending·Back up 합계도 계산해 뒀었는데, Target 달성 현황과 파이프라인 섹션을
+  // 빼면서 쓰는 곳이 없어졌다(scData 외에 salesData를 훑던 allQ도 함께 정리).
+  const totalKRW=scData.reduce((s,d)=>s+(d.priceKRW||0),0);
+
+  // 'YYYY-MM' 구간 키. 연도가 여럿일 때 같은 월이 섞이지 않도록 연도까지 본다.
+  const getM=dStr=>dStr?String(dStr).slice(0,7):'';
+  const mLabels=months.map(monthLabel);
+
+  const memSum={};
+  scData.forEach(d=>{memSum[d.member]=(memSum[d.member]||0)+(d.priceKRW||0);});
+  const sortedM=Object.entries(memSum).sort((a,b)=>b[1]-a[1]);
+  const topM=sortedM[0];
+  const mCount=sortedM.length;
+  const prodv=mCount>0?totalKRW/mCount:0;
+
+  // ① KPI
+  document.getElementById('kpi-total').textContent=fmtA(totalKRW);
+  document.getElementById('kpi-total-sub').textContent=fmtAF(totalKRW);
+  document.getElementById('kpi-count').textContent=scData.length;
+  document.getElementById('kpi-prod').textContent=fmtA(prodv);
+  document.getElementById('kpi-prod-sub').textContent=`${mCount}${t('명 평균 (SC)','reps avg (SC)')}`;
+  document.getElementById('kpi-top').textContent=topM?topM[0]:'-';
+  document.getElementById('kpi-top-sub').textContent=topM?`${fmtA(topM[1])} · ${totalKRW?(topM[1]/totalKRW*100).toFixed(1):0}%`:'-';
+
+  // ③ 월별 매출 추이
+  const mKRW=months.map(m=>scData.filter(d=>getM(d.deliveryDate)===m).reduce((s,d)=>s+(d.priceKRW||0),0));
+  const mCnt=months.map(m=>scData.filter(d=>getM(d.deliveryDate)===m).length);
+  mkChart('monthlyChart',{type:'bar',data:{labels:mLabels,datasets:[
+    {label:t('매출(SC)','Revenue(SC)'),_fmt:v=>_numFmt(v)+unitSuffix(),data:mKRW.map(toChart),backgroundColor:'rgba(112,44,99,.85)',borderRadius:6,yAxisID:'y'},
+    {label:t('건수','Count'),_fmt:v=>v+t('건',''),data:mCnt,type:'line',borderColor:'#E07BB8',backgroundColor:'rgba(224,123,184,.12)',pointBackgroundColor:'#E07BB8',pointRadius:5,tension:.3,yAxisID:'y1'}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,pointStyle:'circle',padding:12}},tooltip:{...TT,callbacks:{label:c=>c.datasetIndex===0?` ${c.raw}${unitSuffix()}`:` ${c.raw}${t('건','cs')}`}}},scales:{y:{grid:{color:'#f0f1f5'},ticks:{callback:v=>`${v}${unitSuffix()}`}},y1:{position:'right',grid:{display:false},ticks:{stepSize:1,callback:v=>`${v}${t('건','cs')}`}}}}});
+
+  // 제품 도넛
+  const pSum={},pCnt={};
+  scData.forEach(d=>{pSum[d.product]=(pSum[d.product]||0)+(d.priceKRW||0);pCnt[d.product]=(pCnt[d.product]||0)+1;});
+  const pE=Object.entries(pSum).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+  mkChart('prodChart',{type:'doughnut',data:{labels:pE.map(([k])=>k),datasets:[{data:pE.map(([,v])=>totalKRW?parseFloat((v/totalKRW*100).toFixed(1)):0),backgroundColor:pE.map(([k])=>pc(k)),borderColor:'#fff',borderWidth:3,hoverOffset:8}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{valueLabels:{fmt:v=>v+'%'},legend:{position:'right',labels:{color:'#8a8fa8',usePointStyle:true,pointStyle:'circle',padding:10}},tooltip:{...TT,callbacks:{label:c=>` ${c.label}: ${c.raw}%`}}}}});
+
+  // 담당자 바 차트
+  mkChart('memberChart',{type:'bar',data:{labels:sortedM.map(([n])=>n),datasets:[
+    {label:'SC',_fmt:v=>_numFmt(v)+unitSuffix(),data:sortedM.map(([,v])=>toChart(v)),backgroundColor:MC.slice(0,sortedM.length),borderRadius:8}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,pointStyle:'circle',padding:12}},tooltip:{...TT,callbacks:{label:c=>` ${c.raw}${unitSuffix()}`}}},scales:{y:{grid:{color:'#f0f1f5'},ticks:{callback:v=>`${v}${unitSuffix()}`}},x:{grid:{display:false}}}}});
+
+  // ⑤ 제품 테이블
+  const maxP=pE[0]?.[1]||1;
+  document.getElementById('productTable').innerHTML=pE.length?`<table><thead><tr>
+    <th>${t('제품','Product')}</th><th>${t('금액','Amount')}</th><th>${t('건수','Count')}</th><th>${t('비중','Share')}</th><th></th>
+  </tr></thead><tbody>${pE.map(([k,v],i)=>`<tr>
+    <td style="font-weight:600"><span style="width:8px;height:8px;border-radius:50%;background:${pc(k)};display:inline-block;margin-right:6px;vertical-align:middle"></span>${k}</td>
+    <td class="mono" style="font-weight:700">${fmtA(v)}</td>
+    <td class="dim">${pCnt[k]}${t('건','cs')}</td>
+    <td class="dim">${totalKRW?(v/totalKRW*100).toFixed(1):0}%</td>
+    <td><div class="mbar" style="width:${Math.round(v/maxP*80)}px;background:${pc(k)}"></div></td>
+  </tr>`).join('')}</tbody></table>`:
+  `<div style="padding:20px;text-align:center;color:var(--muted)">${t('데이터 없음','No data')}</div>`;
+
+  // 월별 제품 스택 차트
+  const topProds=pE.slice(0,5).map(([k])=>k);
+  mkChart('prodMonthChart',{type:'bar',data:{labels:mLabels,datasets:topProds.map((prod,i)=>({
+    label:prod,_fmt:v=>_numFmt(v),
+    data:months.map(m=>toChart(scData.filter(d=>d.product===prod&&getM(d.deliveryDate)===m).reduce((s,d)=>s+(d.priceKRW||0),0))),
+    backgroundColor:pc(prod),borderRadius:3
+  }))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,pointStyle:'circle',padding:10}},tooltip:{...TT,mode:'index',callbacks:{label:c=>` ${c.dataset.label}: ${c.raw}${unitSuffix()}`}}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{color:'#f0f1f5'},ticks:{callback:v=>`${v}${unitSuffix()}`}}}}});
+
+  // ⑤~⑧ 덱 슬라이드 3·6~18 영역 (담당자 탭보다 먼저 - 아래에서 데이터 없으면 return 하므로)
+  try { renderDeck(salesData); } catch(e){ console.error('[deck sections]', e); }
+
+  // ⑦ 담당자 상세 탭
+  const allMs=sortedM.map(([m])=>m);
+  const nav=document.getElementById('memberTabNav'),cont=document.getElementById('memberTabContent');
+  if(!allMs.length){nav.innerHTML='';cont.innerHTML=`<div style="padding:30px;text-align:center;color:var(--muted)">${t('데이터 없음','No data')}</div>`;return;}
+  nav.innerHTML=allMs.map((m,i)=>`<button class="tab-btn${i===0?' active':''}" onclick="switchMTab('${m.replace(/'/g,"\\'")}',this)">${m}</button>`).join('');
+  cont.innerHTML=allMs.map((m,mi)=>{
+    const mD=scData.filter(d=>d.member===m),mT=mD.reduce((s,d)=>s+(d.priceKRW||0),0);
+    const col=MC[mi%MC.length];
+    const mp={},mc={};mD.forEach(d=>{mp[d.product]=(mp[d.product]||0)+(d.priceKRW||0);mc[d.product]=(mc[d.product]||0)+1;});
+    const mpe=Object.entries(mp).sort((a,b)=>b[1]-a[1]),mmp=mpe[0]?.[1]||1;
+    const sid=m.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'');
+    return `<div class="tab-pane${mi===0?' active':''}" id="tab-m-${sid}"><div class="pane-name">${m} <span class="dim" style="font-weight:700">${periodLabel()}</span></div>
+      <div class="sr-kpis">
+        <div class="sr-kpi"><div style="position:absolute;top:0;left:0;right:0;height:3px;background:${col}"></div>
+          <div class="klabel">Total (SC)</div>
+          <div style="font-weight:800;font-size:22px;color:#1e293b;line-height:1;margin-bottom:4px;font-variant-numeric:tabular-nums;font-family:var(--num-mono)">${fmtA(mT)}</div>
+          <div style="font-size:11px;color:var(--muted)">${mD.length}${t('건','cs')}</div></div>
+        <div class="sr-kpi"><div class="klabel">${t('팀 비중','Share')}</div>
+          <div style="font-weight:800;font-size:22px;color:#475569;line-height:1;margin-bottom:4px;font-variant-numeric:tabular-nums;font-family:var(--num-mono)">${totalKRW?(mT/totalKRW*100).toFixed(1)+'%':'-'}</div>
+          <div style="font-size:11px;color:var(--muted)">${t('전체 SC 대비','of total SC')}</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div class="card" style="padding:16px">
+          <div class="ctitle">${t('제품별','By Product')}</div>
+          <table><thead><tr><th>${t('제품','Prod')}</th><th>${t('금액','Amt')}</th><th>${t('수량','Q\'ty')}</th><th></th></tr></thead><tbody>
+          ${mpe.map(([k,v])=>`<tr><td style="font-weight:600">${k}</td><td class="mono">${fmtA(v)}</td><td class="dim">${mc[k]||0}${t('개','ea')}</td>
+            <td><div class="mbar" style="width:${Math.round(v/mmp*60)}px"></div></td></tr>`).join('')}
+          </tbody></table>
+        </div>
+        <div class="card" style="padding:16px">
+          <div class="ctitle">${t('월별 추이','Monthly')}</div>
+          <div style="position:relative;height:150px"><canvas id="c-m-${sid}"></canvas></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  requestAnimationFrame(()=>{
+    allMs.forEach((m,mi)=>{
+      const col=MC[mi%MC.length];
+      const sid=m.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'');
+      const mMo=months.map(mo=>toChart(scData.filter(d=>d.member===m&&getM(d.deliveryDate)===mo).reduce((s,d)=>s+(d.priceKRW||0),0)));
+      mkChart(`c-m-${sid}`,{type:'bar',data:{labels:mLabels,datasets:[{label:m,_fmt:v=>_numFmt(v)+unitSuffix(),data:mMo,backgroundColor:col+'99',borderRadius:5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...TT,callbacks:{label:c=>` ${c.raw}${unitSuffix()}`}}},scales:{x:{grid:{display:false}},y:{grid:{color:'#f0f1f5'},ticks:{callback:v=>`${v}${unitSuffix()}`}}}}});
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// Top Sales Meeting 덱 슬라이드 3·6~18 이식
+// ═══════════════════════════════════════════════════════════════════════
+const ADDON=['HP(GMPP)','HP(GMP)','Hand Piece'];          // 본체가 아닌 추가 핸드피스 - 대수에서 뺀다
+const isUnit=d=>!ADDON.includes(d.product);
+const GENTLE=['GMPP','GMP','Glase'];
+const PROD_ORDER=['GMPP','GMP','Glase','Picoway','VBP','Prima','Nordlys','Nordlys Mini','Cryo7','Profound','Frax Pro'];
+const prodLabel=p=>p==='VBP'?'VBP (Perfecta)':p;
+const SERIES={Gentle:{c:'#702C63',ps:'circle'},VBP:{c:'#E07BB8',ps:'rect'},Picoway:{c:'#8A8C8B',ps:'triangle'}};
+const YEAR_RAMP=['#F6EFF4','#E3D5E0','#C4A0BC','#8E4A82','#702C63'];   // 연도 = 순서형 → 한 색상 명도 단계
+const nk=s=>String(s||'').toLowerCase().split(/\s+/).filter(Boolean).sort().join(' ');  // 표기 순서가 달라도 같은 이름으로 본다
+let _hist={}, _teams=null;
+const fmtPct=(v,d=1)=>isFinite(v)?`${(v*100).toFixed(d)}%`:'-';
+const sumBy=(rows,f)=>rows.reduce((s,d)=>s+f(d),0);
+const countBy=(rows,keyFn)=>{const o={};rows.forEach(d=>{const k=keyFn(d);if(k!=null)o[k]=(o[k]||0)+1;});return o;};
+const qShort=q=>`${q.slice(2,4)}${q.slice(5)}`;
+
+function selQuarterLabel(){
+  const qs=ALL_Q.filter(q=>_selQuars.has(q));
+  return (qs.length===0||qs.length===4)?'':(qs.join()==='Q1,Q2')?'H1':(qs.join()==='Q3,Q4')?'H2':qs.join('+');
+}
+// 선택한 연도 × 분기의 Ship Confirm (대시보드 실데이터). 연도별로 한 덩어리.
+function livePeriods(salesData){
+  const qs=_selQuars.size?ALL_Q.filter(q=>_selQuars.has(q)):ALL_Q, ql=selQuarterLabel(), cur=getCurrentQuarter();
+  return [..._selYears].sort().map(y=>{
+    const rows=salesData.filter(d=>d.status==='Ship Confirm'&&String(d.quarter||'').startsWith(y+' ')&&qs.includes(String(d.quarter).split(' ')[1]));
+    return {key:y,label:ql?`${y} ${ql}`:(cur.startsWith(y+' ')?`${y} YTD`:y),rows,live:true};
+  }).filter(p=>p.rows.length);
+}
+// 덱(과거) 연도 + 실데이터 기간을 한 줄로. 실데이터와 겹치는 연도는 실데이터 우선.
+function periodsFor(histObj,salesData){
+  const live=livePeriods(salesData), liveYears=new Set(live.map(p=>p.key));
+  const hist=Object.keys(histObj||{}).filter(y=>!liveYears.has(y)).sort().map(y=>({key:y,label:y,hist:histObj[y]}));
+  return [...hist,...live];
+}
+
+function renderDeck(salesData){
+  // 제목 다국어
+  const setT=(id,ko,en)=>{const el=document.getElementById(id);if(el)el.textContent=t(ko,en);};
+  setT('st-achv-ko','목표 대비 실적','Achievement'); setT('st-unit-ko','판매 대수 추이','Units');
+  setT('st-mix-ko','제품 믹스 · 연도 비교','Product Mix'); setT('st-cust-ko','고객 분석','Customers');
+  setT('ct-yearUnits','제품별 연간 판매 대수','No. of units sold by product');
+  setT('ct-qtrTrend','분기별 대수 추이 · Gentle / VBP / Picoway','Quarterly units · Gentle / VBP / Picoway');
+  setT('ct-qtrAll','분기별 전체 대수 추이','Total quarterly units (all products)');
+  setT('ct-unitMix',`대수 구성비 · ${periodLabel()}`,`Unit mix · ${periodLabel()}`);
+  setT('ct-yearCmp','연도별 제품 대수 비교','Units by product · year comparison');
+  setT('ct-volShare','연도별 제품 금액 비중','Volume share by product · year comparison');
+  setT('ct-user','신규(Non-user) / 기존(User)','Non-user / User'); setT('ct-chain','체인 / 논체인','Chain / Non-chain');
+  const hn=document.getElementById('histNote');
+  if(hn){ const has=_hist&&Object.keys(_hist).length; hn.style.display=has?'none':'flex';
+    hn.textContent=t('과거 데이터(2019~2025, 덱 수치)가 아직 연결되지 않아 대시보드 실데이터(2026~)만 표시합니다.','Historical data (2019–2025) not connected yet — showing dashboard data (2026~) only.'); }
+
+  renderAchv(salesData);
+  try{ renderDealType(salesData); }catch(e){ console.error('[deal type]',e); }
+  renderUnits(salesData);
+  renderMix(salesData);
+  renderCustomers(salesData);
+}
+
+// ── 거래 구분별 실적 (D-거래처 / D-홀딩스 / In-direct) ─────────────────
+// 전역 보고 기준(_reportView, 위 '기간 선택' 근처에 선언)에 따라 분류 자체가 달라진다.
+//  · 내부용(기본값) : dealTypeOf() 그대로 D-거래처/D-홀딩스/In-direct 3분류.
+//  · 대외용         : GMPP·Cryo7를 세븐유/이노메드로 판 건(billToKey가 'Bill to '로
+//    시작하는 건)만 '딜러', 나머지는 전부 '논딜러' - 다른 이름 구분은 없다.
+const DEAL_ORDER_INT=['D-거래처','D-홀딩스','In-direct'];
+const DEAL_ORDER_EXT=['딜러','논딜러'];
+const DEAL_COLOR={'D-거래처':'#702C63','D-홀딩스':'#C4A0BC','In-direct':'#E07BB8','딜러':'#E07BB8','논딜러':'#702C63'};
+const dealOrder=()=>_reportView==='ext'?DEAL_ORDER_EXT:DEAL_ORDER_INT;
+const dealGroupOf=d=>_reportView==='ext' ? (billToKey(d).startsWith('Bill to ')?'딜러':'논딜러') : dealTypeOf(d);
+// 내부용 화면에 'In-direct'라는 영문 분류명 대신 실제 뜻 그대로 '딜러'를 보여준다
+// (2026-11-10 영업팀 요청) - dealTypeOf()가 돌려주는 키 자체는 그대로 둔다(저장값·필터링 호환).
+const dealLabel=k=>({'In-direct':'딜러','D-거래처':'다이렉트','D-홀딩스':'홀딩스'}[k]||k);
+const INDIRECT_ORDER=['SEVEN U','Innomed','TMI','알펙스메디'];
+const INDIRECT_COLOR={'SEVEN U':'#702C63','Innomed':'#A6228C','TMI':'#8A8C8B','알펙스메디':'#3A1533'};
+const dealerDisp=d=>({'SEVEN U':t('SEVEN U (세븐유)','SEVEN U'),'Innomed':t('Innomed (이노메드)','Innomed')}[d]||d);
+// 'Bill to 딜러' 판정에만 쓰는 함수(대외용 딜러/논딜러 분류, dealGroupOf 참고) - 내부용의
+// 딜러 대리점별 breakdown은 이 함수를 안 쓰고 Dealer Name 그대로 합산한다(2026-11-10
+// 영업팀 요청 - 'Bill to 세븐유'처럼 쪼개는 건 대외용 개념이지 내부용이 아니다).
+// 레거시 호환: 옛 건이 아직 Dealer Name 자체에 'Bill to SEVEN U'를 그대로 들고 있어도
+// (마이그레이션 전) 그 값 그대로 키로 쓰이므로 깨지지 않는다.
+function billToKey(d){
+  const n=String(d.dealerName||'').trim();
+  if((n==='SEVEN U'||n==='Innomed') && d.billToSelf) return 'Bill to '+n;
+  return n;
+}
+// 거래 구분이 비어 있는 옛 건은 딜러명 규칙으로 분류(2026-11-09 영업팀 요청):
+//   1. Dealer Name이 영업담당자 이름으로 들어간 경우 -> D-거래처
+//   2. SEVEN U/Innomed/TMI/알펙스메디 -> In-direct
+//   3. 그 외 등록된 딜러(티모티/Bori/Beauko/동안기획 등) -> D-홀딩스
+// 주의: '등록된 딜러 목록에 없으면 전부 D-홀딩스'로 두면 Dealer Name에 사람 이름이
+// 그대로 들어간 옛 건(실제로는 1번 케이스)이 전부 D-홀딩스로 잘못 떨어진다.
+// 그래서 '알려진 딜러 목록에 있을 때만' D-홀딩스로 보고, 그 외(=미등록 값, 사람 이름
+// 추정)는 D-거래처로 되돌린다.
+const KNOWN_HOLDINGS=['Beauko','Bori','Human','티모티','엘룩스코리아','동안기획','엠디마케팅','Seed Group','BBG','최강닥터'];
+function dealTypeOf(d){
+  if(DEAL_ORDER_INT.includes(d.dealType)) return d.dealType;
+  const n=String(d.dealerName||'').trim();
+  if(!n||n==='병원(direct)') return 'D-거래처';
+  if(INDIRECT_ORDER.includes(n)) return 'In-direct';
+  if(KNOWN_HOLDINGS.includes(n)) return 'D-홀딩스';
+  return 'D-거래처';
+}
+let _indirectSel=new Set();
+// 딜러를 하나라도 고르면 Q1~Q4처럼 리포트 전체가 그 딜러만으로 다시 그려진다(render() 참고).
+function toggleIndirect(name){ if(name===null) _indirectSel.clear(); else if(_indirectSel.has(name)) _indirectSel.delete(name); else _indirectSel.add(name); if(_loaded.s&&_loaded.t&&_loaded.q){ render(_sales,_targets,_qTargets); if(typeof _zoomIdx!=='undefined'&&_zoomIdx>=0) renderZoom(); } }
+let _holdingsSel=new Set();
+function toggleHoldings(name){ if(name===null) _holdingsSel.clear(); else if(_holdingsSel.has(name)) _holdingsSel.delete(name); else _holdingsSel.add(name); if(_loaded.s&&_loaded.t&&_loaded.q){ render(_sales,_targets,_qTargets); if(typeof _zoomIdx!=='undefined'&&_zoomIdx>=0) renderZoom(); } }
+const HOLD_PALETTE=['#702C63','#A6228C','#C4A0BC','#8A8C8B','#3A1533','#E07BB8','#F0C6E2','#5B2150','#B98CAE','#4D4D4D'];
+function renderDealType(salesData){
+  const setT=(id,ko,en)=>{const el=document.getElementById(id);if(el)el.textContent=t(ko,en);};
+  setT('st-deal-ko','거래 구분별 실적','Deal Type');
+  setT('ct-dealShare',`거래 구분 비중 · ${periodLabel()}`,`Deal type share · ${periodLabel()}`);
+  setT('ct-dealMonth','월별 거래 구분 매출','Monthly revenue by deal type');
+  setT('ct-indirect','딜러 대리점별 매출 · 대리점을 누르면 전체 안에서 강조','Dealer revenue by company · click a dealer to highlight it');
+  setT('ct-holdings','홀딩스 사별 매출 · 회사를 누르면 전체 안에서 강조','Holdings by company · click a company to highlight it');
+  const wrap=document.getElementById('dealerBreakdownWrap');
+  if(wrap) wrap.style.display = _reportView==='ext' ? 'none' : '';
+  const selQs=selectedQuarters();
+  const sc=salesData.filter(d=>selQs.includes(d.quarter)&&d.status==='Ship Confirm');
+  const tot=sumBy(sc,d=>d.priceKRW||0);
+  const order=dealOrder();
+  const by={}; order.forEach(k=>by[k]={amt:0,cnt:0});
+  sc.forEach(d=>{const k=dealGroupOf(d); by[k].amt+=d.priceKRW||0; by[k].cnt++;});
+  const kp=document.getElementById('dealKpis');
+  if(kp){
+    kp.className=`kpi-row kpi-${order.length}`;
+    const clickable=_reportView==='int';
+    const clickAttr=k=>clickable?` onclick="toggleDealTypeSel(${JSON.stringify(k).replace(/"/g,'&quot;')})" title="${t('눌러서 이 구분만 보기(다시 누르면 해제)','Click to filter to this type')}"`:'';
+    kp.innerHTML=order.map(k=>`<div class="kpi deal-kpi${clickable?' deal-kpi-click':''}${clickable&&_dealTypeSel===k?' deal-kpi-sel':''}" style="border-top:3px solid ${DEAL_COLOR[k]}"${clickAttr(k)}><div class="klabel">${dealLabel(k)}</div><div class="kval">${fmtA(by[k].amt)}</div><div class="ksub">${by[k].cnt}${t('건',' deals')} · ${tot?(by[k].amt/tot*100).toFixed(1):0}%</div></div>`).join('');
+  }
+  // 비중 도넛
+  const ks=order.filter(k=>by[k].amt>0);
+  mkChart('dealShareChart',donutCfg(ks.map(dealLabel),ks.map(k=>by[k].amt),ks.map(k=>DEAL_COLOR[k]),{min:0.04,tip:(c,tt)=>` ${c.label}: ${fmtA(c.raw)} (${(c.raw/tt*100).toFixed(1)}%)`}));
+  // 월별 누적 막대
+  const months=selectedMonthKeys(), getM=s=>s?String(s).slice(0,7):'';
+  const bar=(labels,sets,{horiz=false}={})=>({type:'bar',data:{labels,datasets:sets},options:{responsive:true,maintainAspectRatio:false,indexAxis:horiz?'y':'x',
+    plugins:{legend:{position:'top',labels:{usePointStyle:true,pointStyle:'rect',padding:10}},tooltip:{...TT,mode:horiz?'nearest':'index',callbacks:{label:c=>` ${c.dataset.label}: ${c.raw}${unitSuffix()}`}}},
+    scales:{x:{stacked:!horiz,grid:{display:horiz,color:'#f0f1f5'}},y:{stacked:!horiz,grid:{display:!horiz,color:'#f0f1f5'},ticks:horiz?{}:{callback:v=>`${v}${unitSuffix()}`}}}}});
+  // 분기(quarter 필드, 상단 연도·분기 선택과 같은 기준) 안에 있어도 납품일이 그 분기의
+  // 달력월(10~12월 등) 밖인 건이 있다(등록분기≠납품월, 2026-11-10 확인) - 월별 막대에서
+  // 조용히 빠지면 합계(KPI 카드)와 안 맞아 보이니 '기타' 칸에 모아서 반드시 다 보이게 한다.
+  const monthsExt=[...months,'__other__'], monthLabelsExt=[...months.map(monthLabel), t('기타','Other')];
+  const monthKeyOf=d=>{const mk=getM(d.deliveryDate); return months.includes(mk)?mk:'__other__';};
+  mkChart('dealMonthChart',bar(monthLabelsExt,order.map(k=>({label:dealLabel(k),_fmt:v=>_numFmt(v),backgroundColor:DEAL_COLOR[k],borderRadius:3,
+    data:monthsExt.map(m=>toChart(sumBy(sc.filter(d=>dealGroupOf(d)===k&&monthKeyOf(d)===m),d=>d.priceKRW||0)))}))));
+  // 딜러(세븐유/이노메드/TMI/알펙스메디) 대리점별 - 내부용은 GMPP Bill-to 여부와 무관하게
+  // 딜러 하나당 매출을 전부 합쳐서 보여준다('Bill to 세븐유' 같은 쪼개기는 대외용 전용 개념이라
+  // 여기선 안 쓴다, 2026-11-10 영업팀 요청).
+  const dealerKey=d=>String(d.dealerName||'').trim();
+  const ind=sc.filter(d=>dealTypeOf(d)==='In-direct'), indTot=sumBy(ind,d=>d.priceKRW||0);
+  const names=[...INDIRECT_ORDER,...[...new Set(ind.map(dealerKey))].filter(n=>!INDIRECT_ORDER.includes(n))];
+  const amtOf=n=>sumBy(ind.filter(d=>dealerKey(d)===n),d=>d.priceKRW||0), cntOf=n=>ind.filter(d=>dealerKey(d)===n).length;
+  const colorOf=n=>INDIRECT_COLOR[n]||'#B5B5B5';
+  const dim=n=>_indirectSel.size&&!_indirectSel.has(n);   // 선택이 있으면 나머지는 흐리게
+  const fade=c=>c+'40';
+  const chips=document.getElementById('indirectChips');
+  if(chips) chips.innerHTML=names.map(n=>{const a=amtOf(n);return `<button class="dchip${_indirectSel.has(n)?' on':''}" onclick="toggleIndirect(${JSON.stringify(n).replace(/"/g,'&quot;')})"><i style="background:${colorOf(n)}"></i>${dealerDisp(n)} <small>${a?fmtA(a):'-'} · ${indTot?(a/indTot*100).toFixed(0):0}%</small></button>`;}).join('')
+    +(_indirectSel.size?`<button class="dchip clear" onclick="toggleIndirect(null)">${t('선택 해제','Clear')}</button>`:'')
+    +`<span class="dim" style="margin-left:6px">딜러 ${fmtA(indTot)} · ${t('전체의','of total')} ${tot?(indTot/tot*100).toFixed(1):0}%</span>`;
+  const shown=names.filter(n=>amtOf(n)>0||_indirectSel.has(n));
+  mkChart('indirectBarChart',{type:'bar',data:{labels:shown.map(dealerDisp),datasets:[{label:t('매출','Revenue'),_fmt:v=>_numFmt(v)+unitSuffix(),
+      data:shown.map(n=>toChart(amtOf(n))),backgroundColor:shown.map(n=>dim(n)?fade(colorOf(n)):colorOf(n)),borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{...TT,callbacks:{label:c=>{const n=shown[c.dataIndex];return ` ${fmtA(amtOf(n))} · ${cntOf(n)}${t('건','')} · 딜러 ${indTot?(amtOf(n)/indTot*100).toFixed(1):0}%`;}}}},
+      scales:{x:{grid:{color:'#f0f1f5'},ticks:{callback:v=>`${v}${unitSuffix()}`}},y:{grid:{display:false}}}}});
+  mkChart('indirectMonthChart',bar(monthLabelsExt,shown.map(n=>({label:dealerDisp(n),_fmt:v=>_numFmt(v),backgroundColor:dim(n)?fade(colorOf(n)):colorOf(n),borderRadius:3,
+    data:monthsExt.map(m=>toChart(sumBy(ind.filter(d=>dealerKey(d)===n&&monthKeyOf(d)===m),d=>d.priceKRW||0)))}))));
+  // D-홀딩스 사별 (내부용 전용 - 대외용일 땐 위에서 wrap을 숨겨서 아예 안 그려도 되지만,
+  // 토글을 왔다갔다 해도 데이터가 바로 보이도록 매번 계산해 둔다)
+  const hold=sc.filter(d=>dealTypeOf(d)==='D-홀딩스'), holdTot=sumBy(hold,d=>d.priceKRW||0);
+  const holdNames=[...new Set(hold.map(d=>String(d.dealerName||'').trim()))].filter(Boolean);
+  const holdAmtOf=n=>sumBy(hold.filter(d=>String(d.dealerName||'').trim()===n),d=>d.priceKRW||0);
+  const holdCntOf=n=>hold.filter(d=>String(d.dealerName||'').trim()===n).length;
+  const holdColorOf=n=>HOLD_PALETTE[holdNames.indexOf(n)%HOLD_PALETTE.length]||'#B5B5B5';
+  const holdDim=n=>_holdingsSel.size&&!_holdingsSel.has(n);
+  const holdChips=document.getElementById('holdingsChips');
+  if(holdChips) holdChips.innerHTML=holdNames.map(n=>{const a=holdAmtOf(n);return `<button class="dchip${_holdingsSel.has(n)?' on':''}" onclick="toggleHoldings(${JSON.stringify(n).replace(/"/g,'&quot;')})"><i style="background:${holdColorOf(n)}"></i>${n} <small>${a?fmtA(a):'-'} · ${holdTot?(a/holdTot*100).toFixed(0):0}%</small></button>`;}).join('')
+    +(_holdingsSel.size?`<button class="dchip clear" onclick="toggleHoldings(null)">${t('선택 해제','Clear')}</button>`:'')
+    +`<span class="dim" style="margin-left:6px">홀딩스 ${fmtA(holdTot)} · ${t('전체의','of total')} ${tot?(holdTot/tot*100).toFixed(1):0}%</span>`;
+  const holdShown=holdNames.filter(n=>holdAmtOf(n)>0||_holdingsSel.has(n));
+  mkChart('holdingsBarChart',{type:'bar',data:{labels:holdShown,datasets:[{label:t('매출','Revenue'),_fmt:v=>_numFmt(v)+unitSuffix(),
+      data:holdShown.map(n=>toChart(holdAmtOf(n))),backgroundColor:holdShown.map(n=>holdDim(n)?fade(holdColorOf(n)):holdColorOf(n)),borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{...TT,callbacks:{label:c=>{const n=holdShown[c.dataIndex];return ` ${fmtA(holdAmtOf(n))} · ${holdCntOf(n)}${t('건','')} · 홀딩스 ${holdTot?(holdAmtOf(n)/holdTot*100).toFixed(1):0}%`;}}}},
+      scales:{x:{grid:{color:'#f0f1f5'},ticks:{callback:v=>`${v}${unitSuffix()}`}},y:{grid:{display:false}}}}});
+  mkChart('holdingsMonthChart',bar(monthLabelsExt,holdShown.map(n=>({label:n,_fmt:v=>_numFmt(v),backgroundColor:holdDim(n)?fade(holdColorOf(n)):holdColorOf(n),borderRadius:3,
+    data:monthsExt.map(m=>toChart(sumBy(hold.filter(d=>String(d.dealerName||'').trim()===n&&monthKeyOf(d)===m),d=>d.priceKRW||0)))}))));
+}
+
+// ── 슬라이드 3: 팀/담당자 목표 대비 실적 ─────────────────────────────
+function renderAchv(salesData){
+  const el=document.getElementById('achvTable'); if(!el) return;
+  const selQs=selectedQuarters();
+  const sc=salesData.filter(d=>selQs.includes(d.quarter)&&d.status==='Ship Confirm');
+  const groups=[], seen=new Set();
+  const grp=tm=>{let g=groups.find(x=>x.team===tm);if(!g){g={team:tm,members:[]};groups.push(g);}return g;};
+  const rostered=new Set();   // 팀 설정에 있는 사람은 목표·실적이 0이어도 항상 보인다
+  Object.entries(_teams||{}).forEach(([tm,ms])=>{const g=grp(tm);(ms||[]).forEach(m=>{if(!seen.has(nk(m))){seen.add(nk(m));rostered.add(nk(m));g.members.push(m);}});});
+  sc.forEach(d=>{if(d.member&&!seen.has(nk(d.member))){seen.add(nk(d.member));grp(d.team||'Other').members.push(d.member);}});
+  selQs.forEach(q=>Object.entries(_targets[q]||{}).forEach(([m,v])=>{if((Number(v)||0)>0&&!seen.has(nk(m))){seen.add(nk(m));grp('Other').members.push(m);}}));
+  const tgtOf=m=>selQs.reduce((s,q)=>s+Object.entries(_targets[q]||{}).filter(([k])=>nk(k)===nk(m)).reduce((a,[,v])=>a+(Number(v)||0),0),0);
+  const actOf=m=>sumBy(sc.filter(d=>nk(d.member)===nk(m)),d=>d.priceKRW||0);
+  const totT=selQs.reduce((s,q)=>s+(Number(_qTargets[q]?.target)||0),0);
+  const totA=sumBy(sc,d=>d.priceKRW||0);
+  const amt=v=>v?(_lang==='en'?`$ ${Math.round(v/_er).toLocaleString()}`:fmt억(v)):'-';
+  const ach=(a,tg)=>{if(!tg)return '<span class="dim">-</span>';const r=a/tg;const z=r>=1.2?3:r>=1?2:1;return `<span class="mono zone-${z}" style="font-weight:800">${fmtPct(r,2)}</span>`;};
+  // 팀 순서 고정: Firestore는 map 키 순서를 보장하지 않으므로 Team 1 → 2 → 3 (숫자 순), Other는 맨 뒤
+  groups.sort((a,b)=>(a.team==='Other')-(b.team==='Other')||String(a.team).localeCompare(String(b.team),undefined,{numeric:true}));
+  const live=groups.map(g=>({...g,rows:g.members.map(m=>({m,tg:tgtOf(m),a:actOf(m)})).filter(r=>rostered.has(nk(r.m))||r.tg>0||r.a>0)})).filter(g=>g.rows.length);
+  if(!live.length){el.innerHTML=`<div style="padding:20px;text-align:center;color:var(--muted)">${t('데이터 없음','No data')}</div>`;return;}
+  let html=`<table class="achv"><thead><tr><th>${t('팀','Team')}</th><th>${t('담당자','Sales Rep')}</th><th>${t('팀 비중','Team Share')}</th><th>${t('목표 비중','TGT Share')}</th><th>${t('실적 비중','ACT Share')}</th><th>${t('목표','TGT')}</th><th>${t('실적','ACT')}</th><th>${t('달성률','Achievement')}</th><th>${t('팀 달성률','Team Achv.')}</th></tr></thead><tbody>`;
+  live.forEach(g=>{
+    const gT=sumBy(g.rows,r=>r.tg), gA=sumBy(g.rows,r=>r.a), n=g.rows.length;
+    g.rows.forEach((r,i)=>{
+      html+=`<tr${i===0?' class="tbreak"':''}>`;
+      if(i===0) html+=`<td class="tm" rowspan="${n}">${g.team}</td>`;
+      html+=`<td class="rep" style="font-weight:600">${r.m}</td>`;
+      if(i===0) html+=`<td class="mono grp" rowspan="${n}">${totT?fmtPct(gT/totT,2):'-'}</td>`;
+      html+=`<td class="mono">${totT?fmtPct(r.tg/totT,2):'-'}</td><td class="mono">${totA?fmtPct(r.a/totA,2):'-'}</td>
+        <td class="mono">${amt(r.tg)}</td><td class="mono" style="font-weight:700">${amt(r.a)}</td><td>${ach(r.a,r.tg)}</td>`;
+      if(i===0) html+=`<td class="grp" rowspan="${n}">${ach(gA,gT)}</td>`;
+      html+='</tr>';
+    });
+  });
+  html+=`<tr class="tot"><td colspan="5" style="text-align:left">${t('합계 (전사 목표 기준)','Total (company target)')}</td><td class="mono">${amt(totT)}</td><td class="mono">${amt(totA)}</td><td>${ach(totA,totT)}</td><td></td></tr></tbody></table>
+    <div class="dim" style="margin-top:8px">${t('목표 비중 = 개인 목표 ÷ 전사 분기 목표 합계 · 실적 = Ship Confirm · ','TGT share = rep target ÷ company target · ACT = Ship Confirm · ')}${periodLabel()}</div>`;
+  el.innerHTML=html;
+}
+
+// ── 슬라이드 6~11: 연간 대수 표 / 분기 추이 ──────────────────────────
+function quarterSeries(salesData){
+  const map={}, cur=getCurrentQuarter();
+  Object.entries(_hist.quarterlyUnits||{}).forEach(([q,v])=>map[q]={Gentle:+v.Gentle||0,VBP:+v.VBP||0,Picoway:+v.Picoway||0,All:+v.All||0});
+  const live={};
+  salesData.filter(d=>d.status==='Ship Confirm'&&isUnit(d)&&/^\d{4} Q[1-4]$/.test(d.quarter||'')&&d.quarter<=cur).forEach(d=>{
+    const o=live[d.quarter]||(live[d.quarter]={Gentle:0,VBP:0,Picoway:0,All:0});
+    o.All++; if(GENTLE.includes(d.product))o.Gentle++; else if(d.product==='VBP')o.VBP++; else if(d.product==='Picoway')o.Picoway++;
+  });
+  Object.assign(map,live);                          // 겹치는 분기는 실데이터 우선
+  const keys=Object.keys(map).sort();
+  return {keys,map,cur,labels:keys.map(q=>qShort(q)+(q===cur?'*':''))};
+}
+// 제품 색은 순위가 아니라 제품에 고정 - 연도가 바뀌어도 같은 제품은 같은 색
+const PROD_COLOR={GMPP:'#702C63',VBP:'#E07BB8',Picoway:'#8A8C8B',Cryo7:'#D4B3CC',GMP:'#3A1533',Nordlys:'#A6228C','Nordlys Mini':'#C4A0BC',
+  Profound:'#B5B5B5','Frax Pro':'#F0C6E2',Glase:'#8E4A82',Prima:'#E3D5E0','Hand Piece':'#E5E5E5'};
+const pc=k=>PROD_COLOR[k]||'#cbd5e1';
+const lum=hex=>{const h=String(hex||'#ffffff').replace('#','');return (0.299*parseInt(h.slice(0,2),16)+0.587*parseInt(h.slice(2,4),16)+0.114*parseInt(h.slice(4,6),16))/255;};
+// 도넛 가운데 큰 숫자 (슬라이드 16의 68% / 72% / 76%)
+const centerTextPlugin={id:'centerText',afterDraw(ch,_a,o){
+  if(!o||!o.text) return; const a=ch.chartArea, r=Math.min(a.width,a.height), ctx=ch.ctx;
+  ctx.save(); ctx.font=`800 ${Math.max(12,Math.round(r/6.5))}px 'Pretendard Variable',sans-serif`; ctx.fillStyle='#1e293b';
+  ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(o.text,(a.left+a.right)/2,(a.top+a.bottom)/2); ctx.restore();
+}};
+// 도넛 조각 위 라벨 (슬라이드 15·17·18의 'AGP 69%' 같은 표기). 작은 조각은 생략.
+const segLabelPlugin={id:'segLabels',afterDatasetsDraw(ch,_a,o){
+  if(!o||o.display===false) return;
+  const meta=ch.getDatasetMeta(0), dset=ch.data.datasets[0], tot=dset.data.reduce((s,v)=>s+(+v||0),0); if(!tot) return;
+  const ctx=ch.ctx; ctx.save(); ctx.textAlign='center'; ctx.textBaseline='middle';
+  const outside=[];
+  meta.data.forEach((arc,i)=>{
+    const v=+dset.data[i]||0; if(!v||!ch.getDataVisibility(i)) return;
+    if(v/tot<(o.min||0.06)){ if(_showValues&&o.min<=1) outside.push({arc,text:`${ch.data.labels[i]} ${Math.round(v/tot*100)}%`}); return; }
+    const p=arc.tooltipPosition(), fs=Math.max(10,Math.round(arc.outerRadius/8.5));
+    const bg=Array.isArray(dset.backgroundColor)?dset.backgroundColor[i]:dset.backgroundColor;
+    ctx.fillStyle=lum(bg)<0.62?'#ffffff':'#1e293b'; ctx.font=`800 ${fs}px 'Pretendard Variable',sans-serif`;
+    const pct=Math.round(v/tot*100)+'%';
+    if(o.names===false) ctx.fillText(pct,p.x,p.y);
+    else { ctx.fillText(String(ch.data.labels[i]),p.x,p.y-fs*0.6); ctx.fillText(pct,p.x,p.y+fs*0.6); }
+  });
+  ctx.restore();
+  _drawOutsideArcLabels(ch,outside,Math.max(9,Math.round((meta.data[0]?.outerRadius||80)/9)));
+}};
+function donutCfg(labels,data,colors,{center='',min=0.06,names=true,tip}={}){
+  const tot=data.reduce((s,v)=>s+(+v||0),0);
+  return {type:'doughnut',data:{labels,datasets:[{data,backgroundColor:colors,borderColor:'#fff',borderWidth:2,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'55%',layout:{padding:4},
+      plugins:{legend:{display:false},centerText:{text:center},segLabels:{min,names},
+        tooltip:{...TT,callbacks:{label:c=>tip?tip(c,tot):` ${c.label}: ${c.raw} (${tot?(c.raw/tot*100).toFixed(1):0}%)`}}}},
+    plugins:[centerTextPlugin,segLabelPlugin]};
+}
+// 차트 개수가 줄어들 때 남은 옛 차트 정리
+function dropCharts(prefix,keep){Object.keys(CI).forEach(id=>{if(id.startsWith(prefix)&&+id.slice(prefix.length)>=keep){CI[id].destroy();delete CI[id];delete CFG[id];}});}
+
+// 선형 추세선(최소제곱). 진행 중인 마지막 분기는 덜 찬 값이라 기울기 계산에서 뺀다.
+function trendDs(vals){
+  const fitN=_partialLast?vals.length-1:vals.length, xs=[], ys=[];
+  for(let i=0;i<fitN;i++){ const v=vals[i]; if(v!=null&&isFinite(v)){xs.push(i);ys.push(+v);} }
+  if(xs.length<2) return null;
+  const mx=sumBy(xs,x=>x)/xs.length, my=sumBy(ys,y=>y)/ys.length;
+  let sxy=0,sxx=0; xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)**2;});
+  const b=sxx?sxy/sxx:0, a=my-b*mx, sg=b>=0?'+':'';
+  return {label:t(`추세선 (분기당 ${sg}${b.toFixed(2)}대)`,`Trend (${sg}${b.toFixed(2)} units/qtr)`),
+    data:vals.map((_,i)=>+(a+b*i).toFixed(2)),borderColor:'#6F7271',backgroundColor:'#6F7271',borderWidth:1.5,borderDash:[6,5],
+    pointRadius:0,pointHoverRadius:0,pointStyle:'line',tension:0,fill:false,_trend:true};
+}
+const withTrend=(series)=>{const tr=trendDs(series.data);return tr?[series,tr]:[series];};
+
+let _partialLast=false;   // 마지막 분기가 진행 중이면 그 구간을 점선으로 - 급락처럼 읽히지 않게
+function lineCfg(labels,datasets,{legend=true}={}){
+  const n=labels.length;
+  datasets.forEach(d=>{ if(_partialLast) d.segment={borderDash:c=>c.p1DataIndex===n-1?[3,4]:(d.borderDash||undefined)}; });
+  return {type:'line',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:legend,position:'top',labels:{usePointStyle:true,padding:12}},tooltip:{...TT,filter:i=>!i.dataset._trend,callbacks:{label:c=>` ${c.dataset.label}: ${c.raw}${t('대',' units')}`}}},
+    scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:16}},y:{beginAtZero:true,min:0,grid:{color:'#f0f1f5'},ticks:{precision:0}}}}};   // 대수는 음수가 없다 - 추세선이 0 아래로 내려가도 축은 0부터
+}
+const ds=(label,data,c,ps='circle',extra={})=>({label,data,borderColor:c,backgroundColor:c,pointBackgroundColor:c,pointStyle:ps,borderWidth:2,pointRadius:3,pointHoverRadius:5,tension:.25,...extra});
+
+function renderUnits(salesData){
+  // 연간 표 (슬라이드 6)
+  const periods=periodsFor(_hist.yearUnits,salesData).map(p=>({...p,units:p.hist?Object.fromEntries(Object.entries(p.hist).map(([k,v])=>[k,+v||0])):countBy(p.rows.filter(isUnit),d=>d.product)}));
+  const present=new Set(); periods.forEach(p=>Object.entries(p.units).forEach(([k,v])=>{if(v)present.add(k);}));
+  const cols=[...PROD_ORDER.filter(p=>present.has(p)),...[...present].filter(p=>!PROD_ORDER.includes(p)).sort()];
+  const el=document.getElementById('yearUnitTable');
+  if(el) el.innerHTML=periods.length?`<table class="utab"><thead><tr><th>${t('연도','Year')}</th>${cols.map(c=>`<th>${prodLabel(c)}</th>`).join('')}<th class="total">Total</th></tr></thead><tbody>
+    ${periods.map(p=>`<tr${p.live?' class="live"':''}><td>${p.label}</td>${cols.map(c=>p.units[c]?`<td class="mono">${p.units[c]}</td>`:`<td class="na">–</td>`).join('')}<td class="mono total">${sumBy(Object.values(p.units),v=>v)}</td></tr>`).join('')}
+    </tbody></table>`:`<div style="padding:20px;text-align:center;color:var(--muted)">${t('데이터 없음','No data')}</div>`;
+
+  // 분기 추이 (슬라이드 7~11)
+  const {keys,map,cur,labels}=quarterSeries(salesData);
+  const col=k=>keys.map(q=>map[q][k]);
+  _partialLast=keys[keys.length-1]===cur;
+  const pn=_partialLast?t(` · * ${qShort(cur)} 진행 중`,` · * ${qShort(cur)} in progress`):'';
+  ['ct-qtrTrend','ct-qtrAll'].forEach(id=>{const e=document.getElementById(id);if(e&&!e.textContent.includes('*'))e.textContent+=pn;});
+  mkChart('qtrTrendChart',lineCfg(labels,[
+    ds('Gentle',col('Gentle'),SERIES.Gentle.c,SERIES.Gentle.ps),
+    ds('VBP',col('VBP'),SERIES.VBP.c,SERIES.VBP.ps),
+    ds('Picoway',col('Picoway'),SERIES.Picoway.c,SERIES.Picoway.ps),
+    ds(t('3종 합계','Total (3)'),keys.map(q=>map[q].Gentle+map[q].VBP+map[q].Picoway),'#3A1533','circle',{borderDash:[5,4],pointRadius:2})
+  ]));
+  // 추세선: 단일 시리즈 그래프에만 (Gentle/VBP/Picoway 묶음 그래프는 선이 많아 제외 - 2026-11-02 요청)
+  mkChart('qtrAllChart',lineCfg(labels,withTrend(ds(t('전체 대수','All units'),col('All'),'#702C63','circle',{fill:true,backgroundColor:'rgba(112,44,99,.08)'}))));
+  mkChart('qtrGentleChart',lineCfg(labels,withTrend(ds('Gentle',col('Gentle'),SERIES.Gentle.c,SERIES.Gentle.ps))));
+  mkChart('qtrVbpChart',lineCfg(labels,withTrend(ds('VBP',col('VBP'),SERIES.VBP.c,SERIES.VBP.ps))));
+  mkChart('qtrPicoChart',lineCfg(labels,withTrend(ds('Picoway',col('Picoway'),SERIES.Picoway.c,SERIES.Picoway.ps))));
+
+  // 연도별 분기 평균 타일 (슬라이드 8): 첫 해 + 최근 3개 연도. 진행 중 분기는 평균에서 뺀다.
+  const tiles=document.getElementById('avgQtrTiles');
+  if(tiles){
+    const years=[...new Set(keys.map(k=>k.slice(0,4)))];
+    const pick=[...new Set([years[0],...years.slice(-3)])].filter(Boolean);
+    let prev=null;
+    tiles.innerHTML=pick.map(y=>{
+      let qs=keys.filter(k=>k.startsWith(y)&&k!==cur); if(!qs.length) qs=keys.filter(k=>k.startsWith(y));
+      const avg=qs.length?sumBy(qs,q=>map[q].All)/qs.length:0;
+      const ch=prev?avg/prev-1:null; prev=avg;
+      const badge=ch==null?`<span class="sld-badge sld-badge--neutral">baseline</span>`:`<span class="sld-badge sld-badge--${ch>=0?'ahead':'behind'}">${ch>=0?'▲ +':'▼ '}${(ch*100).toFixed(0)}%</span>`;
+      return `<div class="kpi"><div class="klabel">${y} ${t('분기 평균','Avg / Qtr')}</div><div class="kval">${avg.toFixed(1)}<span style="font-size:13px;color:var(--muted);margin-left:3px">${t('대','units')}</span></div><div class="ksub">${qs.length}${t('개 분기 기준','Q basis')} ${badge}</div></div>`;
+    }).join('');
+  }
+}
+
+// ── 슬라이드 12~15: 대수 구성비 / 연도 비교 / 금액 비중 ──────────────
+function renderMix(salesData){
+  const selQs=selectedQuarters();
+  const sc=salesData.filter(d=>selQs.includes(d.quarter)&&d.status==='Ship Confirm'&&isUnit(d));
+  const u=Object.entries(countBy(sc,d=>d.product)).sort((a,b)=>b[1]-a[1]), uTot=sumBy(u,([,v])=>v);
+  mkChart('unitMixChart',{type:'doughnut',data:{labels:u.map(([k])=>prodLabel(k)),datasets:[{data:u.map(([,v])=>v),backgroundColor:u.map(([k])=>pc(k)),borderColor:'#fff',borderWidth:3,hoverOffset:8}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'right',labels:{color:'#64748b',usePointStyle:true,pointStyle:'circle',padding:10,
+      generateLabels:ch=>Chart.overrides.doughnut.plugins.legend.labels.generateLabels(ch).map((l,i)=>({...l,text:`${l.text}  ${u[i][1]}${t('대','')} · ${uTot?Math.round(u[i][1]/uTot*100):0}%`}))}},
+      tooltip:{...TT,callbacks:{label:c=>` ${c.label}: ${c.raw}${t('대',' units')} (${uTot?(c.raw/uTot*100).toFixed(1):0}%)`}}}}});
+
+  // 연도별 대수 비교 (슬라이드 14) - 제품별 막대, 연도는 한 색 명도 단계
+  const periods=periodsFor(_hist.yearUnits,salesData).slice(-3).map(p=>({...p,units:p.hist||countBy(p.rows.filter(isUnit),d=>d.product)}));
+  const last=periods[periods.length-1];
+  const prods=[...new Set(periods.flatMap(p=>Object.keys(p.units).filter(k=>+p.units[k]>0)))]
+    .sort((a,b)=>(+(last?.units[b])||0)-(+(last?.units[a])||0)||PROD_ORDER.indexOf(a)-PROD_ORDER.indexOf(b));
+  const ramp=YEAR_RAMP.slice(-periods.length-1).slice(1);
+  mkChart('yearCmpChart',{type:'bar',data:{labels:prods.map(prodLabel),datasets:periods.map((p,i)=>({label:p.label,data:prods.map(k=>+p.units[k]||0),backgroundColor:ramp[i]||'#702C63',borderRadius:4,borderSkipped:'bottom',categoryPercentage:.75,barPercentage:.9}))},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{usePointStyle:true,pointStyle:'rect',padding:12}},tooltip:{...TT,mode:'index',callbacks:{label:c=>` ${c.dataset.label}: ${c.raw}${t('대',' units')}`}}},
+      scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:'#f0f1f5'},ticks:{precision:0}}}}});
+
+  // 연도별 금액 비중 표 (슬라이드 15)
+  const vp=periodsFor(_hist.yearVolumeKRW,salesData).map(p=>{
+    const v={}; if(p.hist) Object.entries(p.hist).forEach(([k,x])=>v[k]=+x||0);
+    else p.rows.forEach(d=>{const k=ADDON.includes(d.product)?'Hand Piece':d.product;v[k]=(v[k]||0)+(d.priceKRW||0);});
+    return {...p,v,tot:sumBy(Object.values(v),x=>x)};
+  });
+  const lv=vp[vp.length-1];
+  const rows=[...new Set(vp.flatMap(p=>Object.keys(p.v).filter(k=>p.v[k]>0)))].sort((a,b)=>((lv?.v[b]||0)-(lv?.v[a]||0))||PROD_ORDER.indexOf(a)-PROD_ORDER.indexOf(b));
+  const el=document.getElementById('volShareTable');
+  if(el) el.innerHTML=vp.length?`<table class="utab"><thead><tr><th>${t('제품','Product')}</th>${vp.map(p=>`<th>${p.label}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(k=>`<tr><td>${prodLabel(k)}</td>${vp.map(p=>p.v[k]?`<td${p.live?' style="background:var(--brand-tint)"':''}><span class="mono" style="font-weight:700">${fmtPct(p.v[k]/p.tot,0)}</span> <span class="dim">${fmtA(p.v[k])}</span></td>`:`<td class="na">–</td>`).join('')}</tr>`).join('')}
+    <tr><td class="total" style="border-left:none">Total</td>${vp.map(p=>`<td class="mono total" style="border-left:none">${fmtA(p.tot)}</td>`).join('')}</tr>
+    </tbody></table>`:`<div style="padding:20px;text-align:center;color:var(--muted)">${t('데이터 없음','No data')}</div>`;
+
+  // 연도별 금액 구성 도넛 (슬라이드 15)
+  const vt=document.getElementById('ct-volDonut'); if(vt) vt.textContent=t('연도별 금액 구성','Volume mix by year');
+  const vd=document.getElementById('volDonuts'), vl=document.getElementById('volDonutLegend');
+  const vp3=vp.slice(-3);   // 도넛은 최근 3개 기간만, 위 표는 전체 연도
+  dropCharts('volDonut',vp3.length);
+  if(vd){
+    vd.innerHTML=vp3.map((p,i)=>`<div class="donut-item"><div class="donut-cap">${p.label}</div><div class="chart-box donut-box"><canvas id="volDonut${i}"></canvas></div><div class="donut-sub">${fmtA(p.tot)}</div></div>`).join('');
+    vp3.forEach((p,i)=>{
+      const ks=rows.filter(k=>p.v[k]>0);
+      mkChart(`volDonut${i}`,donutCfg(ks,ks.map(k=>p.v[k]),ks.map(pc),{min:0.05,tip:(c,tot)=>` ${c.label}: ${fmtA(c.raw)} (${(c.raw/tot*100).toFixed(1)}%)`}));
+    });
+  }
+  if(vl) vl.innerHTML=rows.filter(k=>vp3.some(p=>p.v[k]>0)).map(k=>`<span><i style="background:${pc(k)}"></i>${prodLabel(k)}</span>`).join('');
+}
+
+// ── 슬라이드 16~18: 신규/기존 · AGP/DER · 체인/논체인 ───────────────
+// 분석마다 한 줄: 왼쪽 = 처음→최근 비율 카드 + 연도별 비율 막대 + 인사이트 / 오른쪽 = 연도별 도넛
+function renderCustomers(salesData){
+  const defs=[
+    {id:'custUser',hk:'accountUser',cats:['Non-user','User'],title:t('신규(Non-user) / 기존(User)','Non-user / User'),
+     map:d=>d.bizStage==='신규'?'Non-user':d.bizStage==='기존'?'User':null,
+     lab:{'Non-user':t('신규 (Non-user)','Non-user'),'User':t('기존 (User)','User')},short:{'Non-user':t('신규','Non-user'),'User':t('기존','User')},
+     up:[t('신규(Non-user) 고객 비중이 매년 증가 → 신규 시장 기회 확대','Non-user accounts growing every year → expanding untapped market opportunity'),
+         n=>t(`신규 전환 대상 고객층이 ${n}년 연속 넓어지고 있음`,`New conversion target pool has widened for ${n} consecutive years`)]},
+    {id:'custAgp',hk:'customerType',cats:['AGP','DER'],title:'AGP / DER',
+     map:d=>d.clinicType==='피부과'?'DER':(d.clinicType==='GP'||d.clinicType==='성형외과')?'AGP':null,
+     lab:{AGP:t('AGP (피부과 외)','AGP'),DER:t('DER (피부과)','DER')},short:{AGP:'AGP',DER:'DER'}},
+    {id:'custChain',hk:'chainType',cats:['Chain','Non-chain'],title:t('체인 / 논체인','Chain / Non-chain'),
+     map:d=>d.chainType==='체인'?'Chain':d.chainType==='논체인'?'Non-chain':null,
+     lab:{Chain:t('체인','Chain'),'Non-chain':t('논체인','Non-chain')},short:{Chain:t('체인','Chain'),'Non-chain':t('논체인','Non-chain')}},
+  ];
+  const MISS=t('미입력','Not entered'), COLS=['#702C63','#C8C8C8','#fef3c7'];   // 덱 16~18 도넛과 같은 퍼플/회색
+  const host=document.getElementById('custRows'); if(!host) return;
+  // 먼저 모든 줄의 뼈대를 만들고 나서 차트를 그린다 (innerHTML을 다시 쓰면 앞서 그린 캔버스가 사라지므로)
+  const built=defs.map(df=>{
+    const ps=periodsFor(_hist[df.hk],salesData).map(p=>{
+      if(p.hist) return {...p,c:Object.fromEntries(df.cats.map(k=>[k,+p.hist[k]||0])),miss:0};
+      const c=Object.fromEntries(df.cats.map(k=>[k,0])); let miss=0;
+      p.rows.filter(isUnit).forEach(d=>{const k=df.map(d);if(k)c[k]++;else miss++;});
+      return {...p,c,miss};
+    }).slice(-3);   // 도넛 묶음은 최근 3개 기간만 (2027년이 되면 2025·2026·2027) - 카드·막대·인사이트도 같은 기준
+    const tot=p=>sumBy(df.cats,k=>p.c[k])+p.miss;
+    const share=(p,k)=>{const n=sumBy(df.cats,x=>p.c[x]);return n?p.c[k]/n:NaN;};   // 비율은 입력된 건 기준
+    const k0=df.cats[0], ok=ps.filter(p=>isFinite(share(p,k0))), a=ok[0], b=ok[ok.length-1];
+    // 전 → 후 = 변화 카드 (슬라이드 16 상단)
+    let tiles='';
+    if(b){
+      const tile=(p,cls='')=>`<div class="cust-tile ${cls}"><div class="lb">${p.label}</div><div class="vl">${fmtPct(share(p,k0),0)}</div><div class="sb">${df.short[k0]}</div></div>`;
+      if(a&&a!==b){ const dp=Math.round(share(b,k0)*100)-Math.round(share(a,k0)*100);
+        tiles=`${tile(a)}<span class="cust-op">→</span>${tile(b)}<span class="cust-op">=</span><div class="cust-tile delta"><div class="lb">${t('변화','Change')}</div><div class="vl">${dp>=0?'+':''}${dp.toFixed(0)}%p</div><div class="sb">${a.label} → ${b.label}</div></div>`; }
+      else tiles=tile(b);
+    }
+    // 인사이트 문구: 매년 늘었는지/줄었는지를 데이터로 판단해서 쓴다
+    let insight='';
+    if(a&&b&&a!==b){
+      const sh=ok.map(p=>share(p,k0)), up=sh.every((v,i)=>!i||v>sh[i-1]), down=sh.every((v,i)=>!i||v<sh[i-1]);
+      const dp=Math.round(share(b,k0)*100)-Math.round(share(a,k0)*100), rng=`${fmtPct(share(a,k0),0)} → ${fmtPct(share(b,k0),0)}`;
+      if(up&&df.up) insight=`${df.up[0]}<small>${df.up[1](ok.length)} (${rng})</small>`;
+      else if(up) insight=`${df.lab[k0]} ${t('비중 매년 증가','share up every year')}<small>${rng} (${dp>=0?'+':''}${dp.toFixed(0)}%p)</small>`;
+      else if(down) insight=`${df.lab[k0]} ${t('비중 매년 감소','share down every year')}<small>${rng} (${dp.toFixed(0)}%p)</small>`;
+      else insight=`${df.lab[k0]} ${t('비중','share')} ${rng}<small>${ok.map(p=>`${p.label} ${fmtPct(share(p,k0),0)}`).join(' · ')}</small>`;
+    }
+    const mi=ps.filter(p=>p.miss>0);
+    const warn=mi.length?`<div class="cust-warn">⚠ ${mi.map(p=>`${p.label} ${MISS} ${p.miss}/${tot(p)}${t('건','')}`).join(' · ')}</div>`:'';
+    const legend=[...df.cats.map((k,i)=>`<span><i style="background:${COLS[i]}"></i>${df.lab[k]}</span>`),...(mi.length?[`<span><i style="background:${COLS[2]}"></i>${MISS}</span>`]:[])].join('');
+    const html=`<div class="g g12 cust-row">
+      <div class="card compact"><div class="ctitle">${df.title}</div>
+        ${tiles?`<div class="cust-tiles">${tiles}</div>`:''}
+        <div class="chart-box chart-box--short"><canvas id="${df.id}Bar"></canvas></div>
+        ${insight?`<div class="cust-insight">${insight}</div>`:''}${warn}</div>
+      <div class="card compact"><div class="ctitle">${t('연도별 구성','Composition by year')} · ${df.title}</div>
+        <div class="donut-grid">${ps.map((p,i)=>`<div class="donut-item"><div class="donut-cap">${p.label}</div><div class="chart-box donut-box"><canvas id="${df.id}D${i}"></canvas></div><div class="donut-sub">${tot(p)}${t('대',' units')}</div></div>`).join('')}</div>
+        <div class="donut-legend">${legend}</div></div>
+    </div>`;
+    return {df,ps,tot,share,html};
+  });
+  defs.forEach(df=>{dropCharts(df.id+'D',0);});
+  host.innerHTML=built.map(x=>x.html).join('');
+  built.forEach(({df,ps,tot,share})=>{
+    // 연도별 비율 막대 (슬라이드 16 NON-USER RATIO BY YEAR)
+    const sets=df.cats.map((k,i)=>({label:df.lab[k],data:ps.map(p=>tot(p)?p.c[k]/tot(p)*100:0),raw:ps.map(p=>p.c[k]),backgroundColor:COLS[i],borderColor:'#fff',borderWidth:{right:2},borderSkipped:false}));
+    if(ps.some(p=>p.miss)) sets.push({label:MISS,data:ps.map(p=>tot(p)?p.miss/tot(p)*100:0),raw:ps.map(p=>p.miss),backgroundColor:COLS[2],borderColor:'#fff',borderWidth:{right:2},borderSkipped:false});
+    mkChart(df.id+'Bar',{type:'bar',data:{labels:ps.map(p=>p.label),datasets:sets},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{valueLabels:{display:false},legend:{display:false},tooltip:{...TT,callbacks:{label:c=>` ${c.dataset.label}: ${c.dataset.raw[c.dataIndex]}${t('대',' units')} (${(+c.raw).toFixed(1)}%)`}}},
+      scales:{x:{stacked:true,max:100,grid:{color:'#f0f1f5'},ticks:{callback:v=>v+'%'}},y:{stacked:true,grid:{display:false}}}},
+      plugins:[{id:'barPct',afterDatasetsDraw(ch){   // 첫 구간 안에 비율 표기 (슬라이드 16의 68% / 72% / 76%)
+        const m=ch.getDatasetMeta(0), ctx=ch.ctx; ctx.save(); ctx.fillStyle='#fff'; ctx.textBaseline='middle';
+        ctx.font=`800 ${Math.max(11,Math.round(m.data[0]?.height/2.6||11))}px 'Pretendard Variable',sans-serif`;
+        m.data.forEach((bar,i)=>{const v=ch.data.datasets[0].data[i]; if(v>=12) ctx.fillText((+v).toFixed(0)+'%',bar.base+8,bar.y);});
+        ctx.restore();}}]});
+    // 연도별 도넛 (슬라이드 16 COMPOSITION BY YEAR, 17·18 도넛)
+    ps.forEach((p,i)=>{
+      const vals=[...df.cats.map(k=>p.c[k]),...(p.miss?[p.miss]:[])];
+      const labs=[...df.cats.map(k=>df.short[k]),...(p.miss?[MISS]:[])];
+      const sh=share(p,df.cats[0]);
+      mkChart(`${df.id}D${i}`,donutCfg(labs,vals,COLS.slice(0,vals.length),{center:df.id==='custUser'&&isFinite(sh)?fmtPct(sh,0):'',min:df.id==='custUser'?(_showValues?0.08:1.01):0.08,
+        tip:(c,tt)=>` ${c.label}: ${c.raw}${t('대',' units')} (${(c.raw/tt*100).toFixed(1)}%)`}));
+    });
+  });
+}
+
+// ═══ 발표 모드 (그래프·표 크게 보기) ═════════════════════════════════
+let _zoomList=[], _zoomIdx=-1, _zoomCharts=[];
+const isZoomCard=c=>!!(c&&c.classList.contains('card')&&c.querySelector('canvas,table')&&!c.querySelector('.card')&&!c.closest('#zoomOverlay'));
+// 함수 참조(툴팁·점선 콜백)는 그대로 두고 객체/배열만 복사 - 원본 그래프 설정을 건드리지 않기 위해
+function cloneCfg(v){
+  if(Array.isArray(v)) return v.map(cloneCfg);
+  if(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype){const o={};for(const k in v)o[k]=cloneCfg(v[k]);return o;}
+  return v;
+}
+function bigOptions(o){
+  o=o||{}; o.responsive=true; o.maintainAspectRatio=false; o.animation={duration:250};
+  const pl=o.plugins=o.plugins||{};
+  if(pl.legend){pl.legend.labels={...(pl.legend.labels||{}),font:{size:16},padding:20,boxWidth:14};}
+  pl.tooltip={...(pl.tooltip||{}),titleFont:{size:15},bodyFont:{size:15},padding:12};
+  Object.values(o.scales||{}).forEach(sc=>{sc.ticks={...(sc.ticks||{}),font:{size:15}};});
+  return o;
+}
+function zoomTitleFor(card){
+  const tl=card.querySelector('.ctitle'); if(tl&&tl.textContent.trim()) return tl.textContent.trim();
+  // 제목 없는 카드(목표 대비 실적 표)는 바로 위 섹션 제목을 쓴다
+  let el=card;
+  while(el&&el!==document.body){
+    let p=el.previousElementSibling;
+    while(p){ if(p.classList&&p.classList.contains('section-title')) return p.textContent.replace(/\s+/g,' ').trim(); p=p.previousElementSibling; }
+    el=el.parentElement;
+  }
+  return '';
+}
+function openZoom(card){
+  _zoomList=[...document.querySelectorAll('.card')].filter(c=>isZoomCard(c)&&c.offsetParent!==null);
+  _zoomIdx=_zoomList.indexOf(card); if(_zoomIdx<0) return;
+  document.getElementById('zoomOverlay').classList.add('open');
+  document.body.style.overflow='hidden';
+  renderZoom();
+}
+function renderZoom(){
+  const card=_zoomList[_zoomIdx]; if(!card) return closeZoom();
+  _zoomCharts.forEach(c=>c.destroy()); _zoomCharts=[];
+  document.getElementById('zoomTitle').textContent=zoomTitleFor(card)+' · '+periodLabel();
+  document.getElementById('zoomCount').textContent=`${_zoomIdx+1} / ${_zoomList.length}`;
+  document.getElementById('zoomHint').textContent=t('← → 다음 그래프 · Esc 닫기 · 바깥 클릭 닫기','← → next · Esc / click outside to close');
+  const body=document.getElementById('zoomBody'); body.innerHTML='';
+  // 카드 구조를 그대로 복제하고, 안의 캔버스(여러 개일 수 있음 - 연도별 도넛)마다 큰 그래프를 새로 그린다
+  [...card.children].forEach(ch=>{
+    if(ch.classList.contains('ctitle')) return;
+    const orig=ch.matches('canvas')?[ch]:[...ch.querySelectorAll('canvas')];
+    const cl=ch.cloneNode(true);
+    const clCv=cl.matches('canvas')?[cl]:[...cl.querySelectorAll('canvas')];
+    const fresh=clCv.map(c=>{const n=document.createElement('canvas');c.replaceWith(n);return n;});   // 작은 그래프의 크기 흔적 제거
+    cl.removeAttribute('id'); cl.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+    cl.style.maxHeight='none'; cl.style.overflow=orig.length?'':'visible';
+    body.appendChild(cl);
+    orig.forEach((cv,i)=>{
+      const cfg=CFG[cv.id]; if(!cfg||!fresh[i]) return;
+      _zoomCharts.push(new Chart(fresh[i],{type:cfg.type,data:cloneCfg(cfg.data),options:bigOptions(cloneCfg(cfg.options)),plugins:cfg.plugins||[]}));
+    });
+  });
+}
+function zoomStep(d){ if(!_zoomList.length) return; _zoomIdx=(_zoomIdx+d+_zoomList.length)%_zoomList.length; renderZoom(); }
+function closeZoom(){
+  _zoomCharts.forEach(c=>c.destroy()); _zoomCharts=[];
+  document.getElementById('zoomOverlay').classList.remove('open');
+  document.body.style.overflow=''; _zoomIdx=-1;
+}
+document.addEventListener('click',e=>{
+  const ov=document.getElementById('zoomOverlay');
+  if(ov.classList.contains('open')){ if(e.target===ov) closeZoom(); return; }   // 바깥 어두운 영역 클릭 = 닫기
+  if(e.target.closest('button,a,select,input,label')) return;
+  const card=e.target.closest('.card'); if(isZoomCard(card)) openZoom(card);
+});
+document.addEventListener('keydown',e=>{
+  if(!document.getElementById('zoomOverlay').classList.contains('open')) return;
+  if(e.key==='Escape') closeZoom();
+  else if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();zoomStep(1);}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();zoomStep(-1);}
+});
+
+function switchMTab(id,btn){
+  document.querySelectorAll('#memberTabContent .tab-pane').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('#memberTabNav .tab-btn').forEach(b=>b.classList.remove('active'));
+  const sid=id.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'');
+  const pane=document.getElementById('tab-m-'+sid);
+  if(pane)pane.classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── 인쇄 준비: 숨겨진 담당자 탭까지 실제로 펼친 뒤 모든 그래프를 종이 폭에 맞춰 다시 그린다.
+// (숨김 탭 안에서 만들어진 Chart.js 그래프는 크기가 0이라, 보이게 만든 다음 resize 해야 찍힌다 -
+//  2026-07 인쇄 버그와 같은 원인. 인쇄 CSS 적용 타이밍에 기대지 않고 클래스로 직접 펼친다.)
+function _resizeAllCharts(){ Object.values(Chart.instances||{}).forEach(c=>{ try{ c.resize(); c.update('none'); }catch(e){} }); }
+function _preparePrint(){
+  if(typeof closeZoom==='function') closeZoom();
+  document.body.classList.add('print-layout');
+  document.querySelectorAll('#memberTabContent .tab-pane').forEach(p=>p.classList.add('print-show'));
+  void document.body.offsetHeight;   // 배치를 먼저 확정시킨 뒤
+  _resizeAllCharts();                // 그 크기로 그래프를 다시 그린다
+}
+function _restoreAfterPrint(){
+  document.body.classList.remove('print-layout');
+  document.querySelectorAll('#memberTabContent .tab-pane').forEach(p=>p.classList.remove('print-show'));
+  _resizeAllCharts();
+}
+window.addEventListener('beforeprint',_preparePrint);
+window.addEventListener('afterprint',_restoreAfterPrint);
+if(window.matchMedia){ const mq=window.matchMedia('print'); const h=e=>{ if(e.matches) _preparePrint(); else _restoreAfterPrint(); };
+  mq.addEventListener?mq.addEventListener('change',h):mq.addListener(h); }
+
+let _sales=[],_targets={},_qTargets={},_loaded={s:false,t:false,q:false};
+_syncValBtn();
+const tryRender=()=>{if(_loaded.s&&_loaded.t&&_loaded.q){render(_sales,_targets,_qTargets);applyLang();const el=document.getElementById('erValue');if(el)el.textContent='₩'+_er.toLocaleString();}};
+
+// 스피너가 있는 영역에 안내 메시지 표시 (로그인 필요 / 오류)
+function showNotice(html){
+  ['productTable','memberTabContent'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.innerHTML=`<div style="padding:24px;text-align:center;color:var(--muted);font-weight:600;font-size:12px;line-height:1.7">${html}</div>`;
+  });
+}
+
+// Firestore 구독 — 에러 콜백 포함(권한 거부 등이 조용히 무시되지 않도록)
+function subscribe(){
+  const onErr=(label)=>(e)=>{
+    console.error(`[Firestore] ${label} 구독 실패:`,e);
+    showNotice(`⚠️ 데이터를 불러오지 못했습니다 (${label})<br>${e.code||e.message||''}<br><br>Firestore 권한 또는 네트워크를 확인하세요.`);
+  };
+  db.collection("targets").doc("quarterTargets").onSnapshot(doc=>{if(doc.exists){_qTargets=doc.data();updateER();}_loaded.q=true;tryRender();}, onErr('quarterTargets'));
+  db.collection("sales").onSnapshot(snap=>{_sales=snap.docs.map(d=>d.data());_loaded.s=true;tryRender();}, onErr('sales'));
+  db.collection("targets").doc("memberTargets").onSnapshot(doc=>{if(doc.exists)_targets=doc.data();_loaded.t=true;tryRender();}, onErr('memberTargets'));
+  db.collection("settings").doc("layout").onSnapshot(doc=>{
+    if(doc.exists){const d=doc.data();if(Array.isArray(d.quarters)&&d.quarters.length){_availableQuarters=d.quarters;buildPeriodBtns();}
+      if(d.teams&&typeof d.teams==='object'){_teams=d.teams;tryRender();}}
+  }, onErr('layout'));
+  // 덱의 과거 수치(2019~2025). 없거나 읽기 권한이 없어도 리포트는 2026 실데이터로 계속 그린다.
+  db.collection("settings").doc("history").onSnapshot(doc=>{_hist=doc.exists?(doc.data()||{}):{};tryRender();},
+    e=>{console.warn('[Firestore] history 미연결:',e&&e.code);_hist={};});
+}
+
+// 로그인 세션이 확인된 뒤에만 데이터를 읽는다.
+// (index.html에서 로그인하면 같은 도메인에서 세션이 공유됨)
+let _subscribed=false;
+auth.onAuthStateChanged(user=>{
+  if(user){
+    if(_subscribed) return;
+    _subscribed=true;
+    subscribe();
+  } else {
+    showNotice(`🔒 로그인이 필요합니다.<br><br>먼저 <a href="index.html" style="color:var(--accent);text-decoration:underline">메인 대시보드</a>에서 로그인한 뒤<br>이 페이지를 다시 열어주세요.`);
+  }
+});
+</script>
+</body>
+</html>
