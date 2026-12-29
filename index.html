@@ -3170,6 +3170,11 @@ img,video{max-width:100%;height:auto}
                 </button>
               </div>
               <div className="mb-4">
+                <button onClick={() => window.open('guide.html', '_blank')} className="w-full bg-slate-800 text-slate-300 font-extrabold py-3 rounded-lg hover:bg-slate-700 transition flex items-center justify-center shadow-lg border border-slate-600">
+                  {lang==='ko' ? '📖 사용 설명서' : '📖 User Guide'}
+                </button>
+              </div>
+              <div className="mb-4">
                 <button onClick={() => { setShowDealerPage(false); setShowCandidatesPage(true); setSelectedMember(null); setIsSidebarOpen(false); }} style={{width:'100%', background:'#d97706', color:'#fff', fontWeight:800, padding:'12px', borderRadius:'8px', border:'1px solid #b45309', cursor:'pointer', boxShadow:'0 4px 12px rgba(0,0,0,0.15)', whiteSpace:'nowrap'}}>
                   Salesforce 신규 후보
                 </button>
