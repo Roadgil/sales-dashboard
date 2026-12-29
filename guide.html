@@ -29,6 +29,20 @@ th{background:#f9fafb;color:#4e5968;white-space:nowrap}
 td:first-child{font-weight:700}
 .note{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 14px;color:#78350f;margin:0 0 10px}
 .k{font-weight:700;background:#f2f4f6;border:1px solid #e5e8eb;border-radius:6px;padding:0 6px}
+figure{margin:14px 0 18px}
+figure a{display:block}
+figure img{display:block;width:100%;height:auto;border:1px solid #d1d6db;border-radius:10px}
+figure.small{max-width:380px}
+figcaption{color:#4e5968;font-size:14px;margin-top:8px}
+.marks{list-style:none;counter-reset:m;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px 18px}
+.marks li{counter-increment:m;position:relative;padding-left:32px;margin:0}
+.marks li::before{content:counter(m);position:absolute;left:0;top:1px;width:23px;height:23px;border-radius:50%;background:#e11d48;color:#fff;font-size:13px;font-weight:700;line-height:23px;text-align:center}
+.flow{display:flex;align-items:stretch;gap:8px;margin:0 0 14px}
+.flow div{flex:1;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5}
+.flow b{display:block;font-size:15px}
+.flow span{align-self:center;color:#4e5968;font-weight:700}
+@media print{figure{break-inside:avoid}}
+@media(max-width:600px){.flow{flex-direction:column}.flow span{transform:rotate(90deg)}}
 @media(max-width:800px){.wrap{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:20px}nav{position:static;display:flex;flex-wrap:wrap}section{padding:18px 16px}h1{font-size:24px}}
 @media print{body{background:#fff}nav{display:none}.wrap{display:block;padding:0}section{border:0;padding:0 0 12px}h2,h3{break-after:avoid}tr,.note{break-inside:avoid}}
 </style>
@@ -38,6 +52,7 @@ td:first-child{font-weight:700}
 <header>
   <h1>영업 납품처 Dashboard 사용 설명서</h1>
   <p>계약을 입력하고, 상태를 바꾸고, 실적을 확인하는 방법을 정리했습니다.</p>
+  <p>화면 속 이름과 금액은 모두 예시입니다. 그림을 누르면 크게 볼 수 있습니다.</p>
 </header>
 
 <nav aria-label="목차">
@@ -62,6 +77,10 @@ td:first-child{font-weight:700}
     <li>왼쪽 메뉴에서 <b>연도</b>와 <b>분기</b>를 고릅니다. 모든 화면이 이 분기를 기준으로 바뀝니다.</li>
     <li>계약을 입력하려면 <span class="k">개인별(데이터 입력란)</span>에서 담당자 카드를 누릅니다.</li>
   </ol>
+  <figure>
+    <a href="guide-img/01-menu.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/01-menu.webp" width="1700" height="1250" loading="lazy" alt="왼쪽 메뉴에 번호를 표시한 대시보드 첫 화면"></a>
+    <ol class="marks"><li>연도와 분기 선택</li><li>통합데이터: 전체 현황</li><li>개인별: 계약 입력과 수정</li><li>딜러관리</li><li>Salesforce 신규 후보</li><li>엑셀 (CSV) 추출</li></ol>
+  </figure>
   <div class="tbl"><table>
     <tr><th>메뉴</th><th>용도</th></tr>
     <tr><td>통합데이터</td><td>팀별·딜러별 전체 현황을 보고 목표 달성 시나리오를 계산</td></tr>
@@ -74,6 +93,11 @@ td:first-child{font-weight:700}
 
 <section id="status">
   <h2>2. 상태와 집계 기준</h2>
+  <div class="flow" role="img" aria-label="Pending, ACT, Ship Confirm 순서로 진행">
+    <div style="background:#eff6ff;color:#1e40af"><b>Pending</b>납품 예정</div><span>→</span>
+    <div style="background:#dcfce7;color:#14532d"><b>ACT</b>납품 완료, 예상치에 포함</div><span>→</span>
+    <div style="background:#1e3a8a;color:#fff"><b>Ship Confirm</b>확정 매출에 포함</div>
+  </div>
   <div class="tbl"><table>
     <tr><th>상태</th><th>뜻</th><th>확정 매출</th><th>예상치</th></tr>
     <tr><td>Ship Confirm (SC)</td><td>매출 반영이 확정된 건</td><td>포함</td><td>포함</td></tr>
@@ -95,7 +119,20 @@ td:first-child{font-weight:700}
     <li><span class="k">개인별(데이터 입력란)</span>에서 담당자 카드를 누릅니다.</li>
     <li><b>신규 계약 입력</b> 칸을 채우고 <span class="k">데이터 신규 저장</span>을 누릅니다.</li>
   </ol>
-  <p>필수 칸이 비어 있으면 저장되지 않고, 채워야 할 칸이 빨간색으로 표시됩니다.</p>
+  <figure>
+    <a href="guide-img/02-member.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/02-member.webp" width="1700" height="700" loading="lazy" alt="담당자 카드가 보이는 개인별 화면"></a>
+    <ol class="marks"><li>본인 이름 카드를 누르면 입력 화면이 열립니다.</li></ol>
+  </figure>
+  <figure>
+    <a href="guide-img/03-form.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/03-form.webp" width="1521" height="1023" loading="lazy" alt="신규 계약 입력 칸을 채운 예시"></a>
+    <ol class="marks"><li>병원 이름</li><li>금액 (원화로 입력)</li><li>상태</li><li>납품예정일, 모르면 미정 체크</li><li>딜러, 직접 납품이면 병원(direct)</li><li>모두 채운 뒤 저장</li></ol>
+  </figure>
+  <h3>저장이 안 될 때</h3>
+  <p>필수 칸이 비어 있으면 저장되지 않고, 채워야 할 칸이 아래처럼 빨간색으로 표시됩니다.</p>
+  <figure>
+    <a href="guide-img/03b-required.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/03b-required.webp" width="1509" height="1011" loading="lazy" alt="비어 있는 필수 칸이 빨간색으로 표시된 입력 화면"></a>
+  </figure>
+  <h3>항목별 입력 방법</h3>
   <div class="tbl"><table>
     <tr><th>항목</th><th>필수</th><th>입력 방법</th></tr>
     <tr><td>Account</td><td>필수</td><td>병원 또는 납품처 이름</td></tr>
@@ -120,6 +157,10 @@ td:first-child{font-weight:700}
     <li>행 맨 앞의 <span class="k">가져오기</span>를 누르면 SO, Account, 제품, 금액이 채워진 입력창이 열립니다.</li>
     <li>상태, 납품예정일, 딜러 등 나머지 필수 칸을 채우고 저장합니다.</li>
   </ol>
+  <figure>
+    <a href="guide-img/04-candidates.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/04-candidates.webp" width="1656" height="840" loading="lazy" alt="Salesforce 신규 후보 목록"></a>
+    <ol class="marks"><li>가져오기: 입력창 열기</li><li>담당자 확인</li><li>등록할 분기 확인</li><li>최근 자료에 없는 후보 표시</li></ol>
+  </figure>
   <div class="tbl"><table>
     <tr><th>표시</th><th>뜻과 할 일</th></tr>
     <tr><td>(동반)</td><td>같은 계약에 함께 있는 제품입니다. 한 건을 등록하면 같이 저장되니 따로 등록하지 마세요.</td></tr>
@@ -131,6 +172,10 @@ td:first-child{font-weight:700}
 <section id="edit">
   <h2>5. 수정과 이동</h2>
   <p>개인별 화면의 각 행 오른쪽 버튼을 사용합니다.</p>
+  <figure>
+    <a href="guide-img/05-actions.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/05-actions.webp" width="1509" height="470" loading="lazy" alt="계약 행 오른쪽의 관리 버튼 네 개"></a>
+    <ol class="marks"><li>수정</li><li>삭제</li><li>담당자 변경</li><li>분기 이동</li></ol>
+  </figure>
   <div class="tbl"><table>
     <tr><th>버튼</th><th>기능</th></tr>
     <tr><td>수정</td><td>내용과 상태를 변경</td></tr>
@@ -139,12 +184,23 @@ td:first-child{font-weight:700}
     <tr><td>📅</td><td>다른 분기로 이동</td></tr>
     <tr><td>📅 전체 이동</td><td>Try &amp; Buy, Pending, Back up을 표별로 한 번에 이동. 필터를 걸었으면 보이는 건만 이동합니다.</td></tr>
   </table></div>
+  <h3>분기 옮기기</h3>
+  <p>📅를 누르고 옮길 분기를 고릅니다.</p>
+  <figure class="small">
+    <a href="guide-img/05b-quarter.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/05b-quarter.webp" width="558" height="584" loading="lazy" alt="분기 이동 창"></a>
+    <ol class="marks"><li>옮길 분기 선택</li><li>이동 누르기</li></ol>
+  </figure>
   <h3>Ship Confirm으로 바꾸기</h3>
   <ol>
     <li><span class="k">수정</span>을 누르고 상태를 <b>Ship Confirm</b>으로 바꿉니다.</li>
     <li>반영 분기가 맞는지 묻는 창이 뜨면 분기를 확인합니다.</li>
     <li>확인일(반영월)을 확인하고 <span class="k">수정 완료</span>를 누릅니다.</li>
   </ol>
+  <figure>
+    <a href="guide-img/05c-shipconfirm.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/05c-shipconfirm.webp" width="1038" height="959" loading="lazy" alt="상태를 Ship Confirm으로 바꾼 수정 창"></a>
+    <figcaption>Ship Confirm을 고르면 상태 칸에 🚢만 보일 수 있습니다. 제대로 선택된 상태이니 그대로 진행하세요.</figcaption>
+    <ol class="marks"><li>상태를 Ship Confirm으로 변경</li><li>확인일(반영월) 확인</li><li>수정 완료</li></ol>
+  </figure>
   <p class="note">Ship Confirm이 된 건은 관리자만 수정, 삭제, 이동할 수 있습니다. 저장하기 전에 금액과 분기를 한 번 더 확인하세요.</p>
   <h3>표 보기</h3>
   <ul>
@@ -168,6 +224,10 @@ td:first-child{font-weight:700}
     <li><span class="k">↔ 드래그 이동</span>을 켜면 건을 끌어서 담당자나 상태를 바꿔 볼 수 있습니다.</li>
     <li><span class="k">↺ 되돌리기</span>를 누르거나 새로고침하면 처음으로 돌아갑니다.</li>
   </ol>
+  <figure>
+    <a href="guide-img/06-scenario.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/06-scenario.webp" width="1656" height="1320" loading="lazy" alt="ACT 두 건을 눌러 합계에 더한 통합데이터 화면"></a>
+    <ol class="marks"><li>현재 합계와 목표 대비 비율</li><li>누른 ACT 건은 초록색으로 표시</li><li>처음으로 되돌리기</li><li>드래그 이동 켜기</li></ol>
+  </figure>
   <p class="note">시나리오는 계산용이라 저장되지 않습니다. 실제 변경은 개인별 화면에서 하세요. 반대로 🎨 행 색상은 저장되어 다른 사람 화면에도 보입니다.</p>
 </section>
 
@@ -178,6 +238,10 @@ td:first-child{font-weight:700}
     <li>GMPP와 Cryo7을 한 계약으로 팔면 1건으로 셉니다.</li>
     <li>목록에 없는 딜러는 <span class="k">+ 딜러 추가 요청</span>으로 요청합니다. 딜러 관리자가 승인하면 입력 화면에서 고를 수 있습니다.</li>
   </ul>
+  <figure>
+    <a href="guide-img/07-dealer.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/07-dealer.webp" width="1656" height="645" loading="lazy" alt="딜러관리 화면"></a>
+    <ol class="marks"><li>목록에 없는 딜러는 여기서 요청</li></ol>
+  </figure>
 </section>
 
 <section id="report">
@@ -190,6 +254,10 @@ td:first-child{font-weight:700}
     <tr><td>엑셀 (CSV) 추출</td><td>현재 분기 또는 전체 분기를 파일로 저장</td></tr>
   </table></div>
   <h3>Detail Report 사용법</h3>
+  <figure>
+    <a href="guide-img/08-detail.webp" target="_blank" rel="noopener" title="크게 보기"><img src="guide-img/08-detail.webp" width="1700" height="1250" loading="lazy" alt="Detail Report 화면"></a>
+    <ol class="marks"><li>내부용 / 대외용 전환</li><li>연도 선택</li><li>분기 선택</li><li>인쇄</li></ol>
+  </figure>
   <ul>
     <li>연도와 분기는 여러 개를 함께 고를 수 있습니다.</li>
     <li><b>내부용</b>은 거래 구분과 딜러별로 자세히, <b>대외용</b>은 딜러와 논딜러로만 나눠 보여 줍니다.</li>
