@@ -736,7 +736,7 @@ img,video{max-width:100%;height:auto}
       const allProducts = ['GMPP','Picoway','Cryo7','VBP','Hand Piece','Nordlys','Nordlys Mini','GMP'];
       const productCounts = {};
       allProducts.forEach(p => productCounts[p] = { count:0 });
-      currentQData.forEach(d => { if (productCounts[d.product]) productCounts[d.product].count += 1; });
+      currentQData.forEach(d => { if (productCounts[d.product]) productCounts[d.product].count += (d.contractType === 'Return' || (Number(d.priceKRW) || 0) < 0) ? -1 : 1; /* 반품은 -1대 */ });
       const weekLabels = ['1st w','2nd w','3rd w','4th w','5th w'];
 
       return (
@@ -847,7 +847,7 @@ img,video{max-width:100%;height:auto}
               </thead>
               <tbody>
                 {Object.entries(productCounts).sort((a,b)=>b[1].count-a[1].count).map(([p,data])=>(
-                  <tr key={p}><td className="text-left font-bold">{p}</td><td className="font-bold text-blue-600">{data.count>0?`${data.count} ${T.unitSuffix}`:'-'}</td></tr>
+                  <tr key={p}><td className="text-left font-bold">{p}</td><td className="font-bold text-blue-600">{data.count!==0?`${data.count} ${T.unitSuffix}`:'-'}</td></tr>
                 ))}
               </tbody>
             </table>
