@@ -736,7 +736,7 @@ img,video{max-width:100%;height:auto}
       const allProducts = ['GMPP','Picoway','Cryo7','VBP','Hand Piece','Nordlys','Nordlys Mini','GMP'];
       const productCounts = {};
       allProducts.forEach(p => productCounts[p] = { count:0 });
-      currentQData.forEach(d => { if (productCounts[d.product]) productCounts[d.product].count += (d.contractType === 'Return' || (Number(d.priceKRW) || 0) < 0) ? -1 : 1; /* 반품은 -1대 */ });
+      currentQData.forEach(d => { if (productCounts[d.product]) productCounts[d.product].count += (d.contractType === 'Return' || (Number(d.priceKRW) || 0) < 0) ? 0 : Math.max(1, Math.round(Number(d.qty)) || 1); /* qty = 한 줄에 여러 대일 때 수량. */ /* 반품은 대수에 넣지 않음 */ });
       const weekLabels = ['1st w','2nd w','3rd w','4th w','5th w'];
 
       return (

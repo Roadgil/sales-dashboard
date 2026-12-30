@@ -476,14 +476,17 @@ img,video{max-width:100%;height:auto}
       if (!m) return '';
       return `${m[1]} Q${Math.floor((parseInt(m[2], 10) - 1) / 3) + 1}`;
     }
-    // 반품(계약구분 Return 또는 마이너스 금액)은 판매가 아니라 판매 취소이므로 -1로 센다.
+    // 반품(계약구분 Return 또는 마이너스 금액)은 판매가 아니므로 대수·건수에 넣지 않는다(0으로 센다).
     // 금액은 마이너스로 자연히 차감되는데 대수·건수는 줄 수로 세다 보니 반품까지 +1대가 됐었다.
     const isReturn  = (d) => d.contractType === 'Return' || (Number(d.priceKRW) || 0) < 0;
-    const unitSign  = (d) => isReturn(d) ? -1 : 1;
+    const unitSign  = (d) => isReturn(d) ? 0 : 1;
+    // 대수 - 한 줄에 여러 대 금액을 넣은 건은 수량(qty)만큼 센다. qty가 없는 기존 문서는 1대.
+    const qtyOf     = (d) => Math.max(1, Math.round(Number(d.qty)) || 1);
+    const unitsOf   = (d) => unitSign(d) * qtyOf(d);
     const netCount  = (rows) => rows.reduce((s, d) => s + unitSign(d), 0);
-    // 판매 계약 수에서 반품 계약 수를 뺀다. 반품이 원 판매와 같은 SO로 들어와도 상쇄되도록 따로 센다.
+    // 반품 줄을 뺀 판매 계약만 센다.
     function countDeals(rows) {
-      return countContracts(rows.filter(d => !isReturn(d))) - countContracts(rows.filter(isReturn));
+      return countContracts(rows.filter(d => !isReturn(d)));
     }
     function countContracts(rows) {
       const byContract = {};
@@ -943,7 +946,7 @@ img,video{max-width:100%;height:auto}
       // 같은 오퍼튜니티에서 같이 딸려온 동반 시스템 후보(예: GMPP 옆의 Cryo7) - 저장 시 같은 상태/날짜/Dealer로 함께 sales에 생성됨
       const [companionCandidates, setCompanionCandidates] = useState([]);
 
-      const initialForm = { status: 'ACT', contractType: '일반', contractDate: '', deliveryDate: '', deliveryTBD: false, so: '', account: '', product: 'GMPP', accType: '', priceKRW: '', priceUSD: '', dealerName: '', sido: '', sigungu: '', chainType: '', clinicType: '', dealType: '', bizStage: '', billToSelf: false, scConfirmedDate: '' };
+      const initialForm = { status: 'ACT', contractType: '일반', contractDate: '', deliveryDate: '', deliveryTBD: false, so: '', account: '', product: 'GMPP', qty: 1, accType: '', priceKRW: '', priceUSD: '', dealerName: '', sido: '', sigungu: '', chainType: '', clinicType: '', dealType: '', bizStage: '', billToSelf: false, scConfirmedDate: '' };
       const [form, setForm]         = useState(initialForm);
       const [editingId, setEditingId] = useState(null);
       const [isSaving, setIsSaving]   = useState(false);
@@ -1322,6 +1325,7 @@ img,video{max-width:100%;height:auto}
           account:      String(form.account || ''),
           product:      String(form.product || 'GMPP'),
           accType:      String(form.accType || ''),
+          qty:          qtyOf(form),
           dealerName:   String(form.dealerName || ''),
           sido:         String(form.sido || ''),
           sigungu:      String(form.sigungu || ''),
@@ -1779,12 +1783,12 @@ img,video{max-width:100%;height:auto}
         // 커미션 3열은 화면 토글과 무관하게 항상 실제 값이 들어간다.
         // 커미션은 계약(SO) 단위로 한 번 나가므로 GMPP 줄에만 금액이 찍히고,
         // 같은 계약의 Cryo7 줄은 '계약에 커미션 있음'만 Y로 표시된다.
-        const headers = ['Quarter','Team','Member','Status','Contract Type','Contract Date','Delivery Date','Sales Type','거래구분','신규기존구분','Dealer Name','SO','Account','시/도','시/군/구','체인구분','병원구분','Product','Acc Type','Price(KRW)','Price(USD)','커미션(KRW)','커미션 차감 후(KRW)','커미션 계약','Ship Confirm'];
+        const headers = ['Quarter','Team','Member','Status','Contract Type','Contract Date','Delivery Date','Sales Type','거래구분','신규기존구분','Dealer Name','SO','Account','시/도','시/군/구','체인구분','병원구분','Product','Acc Type','Price(KRW)','Price(USD)','커미션(KRW)','커미션 차감 후(KRW)','커미션 계약','Ship Confirm','수량'];
         const rows = data.map(d => {
           const rc = Math.round(rowCommissionRaw(d));
           const so = String(d.so || '').trim();
           const inC = isExpected(d) && so && commissions[so] ? 'Y' : '';
-          return [d.quarter,d.team,d.member,d.status,d.contractType,d.contractDate,(d.deliveryDate || (d.deliveryTBD ? '미정' : '')),d.salesType,d.dealType||'',d.bizStage||'',d.dealerName,d.so,d.account,d.sido||'',d.sigungu||'',d.chainType||'',d.clinicType||'',d.product,d.accType,d.priceKRW,d.priceUSD,rc||0,Math.round((d.priceKRW||0)-rc),inC,d.shipConfirm||''];
+          return [d.quarter,d.team,d.member,d.status,d.contractType,d.contractDate,(d.deliveryDate || (d.deliveryTBD ? '미정' : '')),d.salesType,d.dealType||'',d.bizStage||'',d.dealerName,d.so,d.account,d.sido||'',d.sigungu||'',d.chainType||'',d.clinicType||'',d.product,d.accType,d.priceKRW,d.priceUSD,rc||0,Math.round((d.priceKRW||0)-rc),inC,d.shipConfirm||'',qtyOf(d)];
         });
         const csvContent = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(','))].join('\n');
         const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -2458,7 +2462,7 @@ img,video{max-width:100%;height:auto}
         const won = (n) => '₩ ' + Math.round(n).toLocaleString();
         const usd = (n) => '$ ' + Math.round(n / activeER).toLocaleString();
 
-        // 장비별 대수 - 줄 하나가 장비 한 대다(계약 단위로 묶지 않는다). 반품 줄은 -1대.
+        // 장비별 대수 - 줄마다 수량(qty, 기본 1)만큼 센다(계약 단위로 묶지 않는다). 반품 줄은 세지 않는다.
         // SC·ACT 버튼으로 기준을 바꿀 수 있다. 시나리오(클릭) 기준은 쓰지 않는다 -
         // 행을 클릭할 때마다 '총 대수'가 흔들려 읽기 어렵다.
         const unitSrc = currentQData.filter(d =>
@@ -2469,7 +2473,7 @@ img,video{max-width:100%;height:auto}
         const unitCount = {};
         unitSrc.forEach(d => {
           const k = String(d.product || '').trim() || '미지정';
-          unitCount[k] = (unitCount[k] || 0) + unitSign(d);
+          unitCount[k] = (unitCount[k] || 0) + unitsOf(d);
         });
         // allProducts 순서를 따르고, 목록에 없는 제품명이 데이터에 있으면 뒤에 붙인다
         const unitRows = [...allProducts, ...Object.keys(unitCount).filter(k => !allProducts.includes(k))]
@@ -2783,7 +2787,7 @@ img,video{max-width:100%;height:auto}
               const teamActKRW = scAmt + actAmt;
               const teamTargetKRW = teamTargets[selectedTeam]?.[selectedQuarter] || 0;
               const byProduct = {};
-              teamQRows.forEach(d => { byProduct[d.product] = (byProduct[d.product]||0) + unitSign(d); });
+              teamQRows.forEach(d => { byProduct[d.product] = (byProduct[d.product]||0) + unitsOf(d); });
               const products = Object.keys(byProduct).filter(p => byProduct[p]).sort();
               const currentYear = (selectedQuarter||'').split(' ')[0];
               const quarterlyStats = {};
@@ -2874,7 +2878,7 @@ img,video{max-width:100%;height:auto}
               </div>
             )}
           </td>
-          <td className="p-2 md:p-3">{row.product}</td>
+          <td className="p-2 md:p-3">{row.product}{qtyOf(row) > 1 && <b style={{color:'#1d4ed8'}}> ×{qtyOf(row)}</b>}</td>
           <td className="p-2 md:p-3 text-gray-500">{row.accType}</td>
           <td className="p-2 md:p-3 text-right font-mono text-gray-700"><div>{'₩ ' + (row.priceKRW||0).toLocaleString()}</div><div style={{fontSize:'10px',color:'#94a3b8'}}>{'$ ' + (row.priceUSD||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div></td>
           <td className="p-2 md:p-3 text-center space-x-1 sld-row-actions">
@@ -3622,7 +3626,7 @@ img,video{max-width:100%;height:auto}
                   const teamActKRW = teamActRows.reduce((s,d)=>s+(d.priceKRW||0),0) - commissionFor(teamActRows);
                   const teamBarScale = Math.max(teamTargetKRW, teamSumKRW, 1);
                   const teamByProduct = {};
-                  teamRevenueRows.forEach(d => { const p = d.product || '미지정'; teamByProduct[p] = (teamByProduct[p]||0) + unitSign(d); });
+                  teamRevenueRows.forEach(d => { const p = d.product || '미지정'; teamByProduct[p] = (teamByProduct[p]||0) + unitsOf(d); });
                   const teamProducts = Object.keys(teamByProduct).filter(p => teamByProduct[p]).sort((a,b) => teamByProduct[b]-teamByProduct[a] || a.localeCompare(b));
                   return (
                   <div key={team} className="bg-white rounded-xl shadow-md border border-gray-100 p-4 mb-6">
@@ -3690,7 +3694,7 @@ img,video{max-width:100%;height:auto}
                           </span>
                         ))}
                         <span style={{fontSize:'10px', fontWeight:'900', color:'#b91c1c', background:'#fee2e2', border:'1px solid #fecaca', borderRadius:'999px', padding:'2px 8px'}}>
-                          Total {netCount(teamRevenueRows)}
+                          Total {teamRevenueRows.reduce((s,d) => s + unitsOf(d), 0)}
                         </span>
                       </div>
                     )}
@@ -4348,7 +4352,7 @@ img,video{max-width:100%;height:auto}
                           </select></div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                          <div><label className="block text-xs font-bold text-gray-700 mb-1">Acc type</label><input type="text" name="accType" value={form.accType} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="ex) 3, AIO(DCD)"/></div>
+                          <div style={{display:'flex', gap:'8px'}}><div style={{flex:'1 1 0', minWidth:0}}><label className="block text-xs font-bold text-gray-700 mb-1">Acc type</label><input type="text" name="accType" value={form.accType} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="ex) 3, AIO(DCD)"/></div><div style={{width:'72px'}}><label className="block text-xs font-bold text-gray-700 mb-1">{lang==='ko'?'수량(대)':'Qty'}</label><input type="number" name="qty" min="1" step="1" value={form.qty ?? 1} onChange={handleInputChange} title="한 줄에 여러 대 금액을 넣을 때 대수를 입력" className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none text-sm"/></div></div>
                           <div><label className="block text-xs font-bold text-gray-700 mb-1">지역 (시/도) <span className="text-red-500">*</span></label><select name="sido" value={form.sido} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none text-sm">
                             <option value="">선택 (필수)</option>
                             <option value={SIDO_TBD}>{SIDO_TBD}</option>
@@ -4471,7 +4475,7 @@ img,video{max-width:100%;height:auto}
                       </select></div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5 mb-4 md:mb-5">
-                      <div><label className="block text-xs md:text-sm font-bold text-gray-700 mb-1">Acc type</label><input type="text" name="accType" value={form.accType} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="ex) 3, AIO(DCD)"/></div>
+                      <div style={{display:'flex', gap:'8px'}}><div style={{flex:'1 1 0', minWidth:0}}><label className="block text-xs md:text-sm font-bold text-gray-700 mb-1">Acc type</label><input type="text" name="accType" value={form.accType} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="ex) 3, AIO(DCD)"/></div><div style={{width:'72px'}}><label className="block text-xs md:text-sm font-bold text-gray-700 mb-1">{lang==='ko'?'수량(대)':'Qty'}</label><input type="number" name="qty" min="1" step="1" value={form.qty ?? 1} onChange={handleInputChange} title="한 줄에 여러 대 금액을 넣을 때 대수를 입력" className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none text-sm"/></div></div>
                       <div><label className="block text-xs md:text-sm font-bold text-gray-700 mb-1">지역 (시/도) <span className="text-red-500">*</span></label><select name="sido" value={form.sido} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 outline-none text-sm">
                         <option value="">선택 (필수)</option>
                         <option value={SIDO_TBD}>{SIDO_TBD}</option>
@@ -4615,7 +4619,7 @@ img,video{max-width:100%;height:auto}
                 {(() => {
                   const memberQData = salesData.filter(d => d.quarter===selectedQuarter && d.member===selectedMember && d.status!=='Back up');
                   const byProduct = {};
-                  memberQData.forEach(d => { byProduct[d.product] = (byProduct[d.product]||0) + unitSign(d); });
+                  memberQData.forEach(d => { byProduct[d.product] = (byProduct[d.product]||0) + unitsOf(d); });
                   const products = Object.keys(byProduct).filter(p => byProduct[p]).sort();
                   return (
                     <div className="bg-white p-4 md:p-6 rounded-xl shadow-md border border-gray-100 mb-8">

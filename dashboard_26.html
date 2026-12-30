@@ -910,7 +910,7 @@ function render(salesData,memberTargets,qTargets){
 
   // 제품 도넛
   const pSum={},pCnt={};
-  scData.forEach(d=>{pSum[d.product]=(pSum[d.product]||0)+(d.priceKRW||0);pCnt[d.product]=(pCnt[d.product]||0)+unitSign(d);});
+  scData.forEach(d=>{pSum[d.product]=(pSum[d.product]||0)+(d.priceKRW||0);pCnt[d.product]=(pCnt[d.product]||0)+unitsOf(d);});
   const pE=Object.entries(pSum).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   mkChart('prodChart',{type:'doughnut',data:{labels:pE.map(([k])=>k),datasets:[{data:pE.map(([,v])=>totalKRW?parseFloat((v/totalKRW*100).toFixed(1)):0),backgroundColor:pE.map(([k])=>pc(k)),borderColor:'#fff',borderWidth:3,hoverOffset:8}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{valueLabels:{fmt:v=>v+'%'},legend:{position:'right',labels:{color:'#8a8fa8',usePointStyle:true,pointStyle:'circle',padding:10}},tooltip:{...TT,callbacks:{label:c=>` ${c.label}: ${c.raw}%`}}}}});
 
@@ -922,11 +922,11 @@ function render(salesData,memberTargets,qTargets){
   // ⑤ 제품 테이블
   const maxP=pE[0]?.[1]||1;
   document.getElementById('productTable').innerHTML=pE.length?`<table><thead><tr>
-    <th>${t('제품','Product')}</th><th>${t('금액','Amount')}</th><th>${t('건수','Count')}</th><th>${t('비중','Share')}</th><th></th>
+    <th>${t('제품','Product')}</th><th>${t('금액','Amount')}</th><th>${t('대수','Units')}</th><th>${t('비중','Share')}</th><th></th>
   </tr></thead><tbody>${pE.map(([k,v],i)=>`<tr>
     <td style="font-weight:600"><span style="width:8px;height:8px;border-radius:50%;background:${pc(k)};display:inline-block;margin-right:6px;vertical-align:middle"></span>${k}</td>
     <td class="mono" style="font-weight:700">${fmtA(v)}</td>
-    <td class="dim">${pCnt[k]}${t('건','cs')}</td>
+    <td class="dim">${pCnt[k]}${t('대','')}</td>
     <td class="dim">${totalKRW?(v/totalKRW*100).toFixed(1):0}%</td>
     <td><div class="mbar" style="width:${Math.round(v/maxP*80)}px;background:${pc(k)}"></div></td>
   </tr>`).join('')}</tbody></table>`:
@@ -951,7 +951,7 @@ function render(salesData,memberTargets,qTargets){
   cont.innerHTML=allMs.map((m,mi)=>{
     const mD=scData.filter(d=>d.member===m),mT=mD.reduce((s,d)=>s+(d.priceKRW||0),0);
     const col=MC[mi%MC.length];
-    const mp={},mc={};mD.forEach(d=>{mp[d.product]=(mp[d.product]||0)+(d.priceKRW||0);mc[d.product]=(mc[d.product]||0)+unitSign(d);});
+    const mp={},mc={};mD.forEach(d=>{mp[d.product]=(mp[d.product]||0)+(d.priceKRW||0);mc[d.product]=(mc[d.product]||0)+unitsOf(d);});
     const mpe=Object.entries(mp).sort((a,b)=>b[1]-a[1]),mmp=mpe[0]?.[1]||1;
     const sid=m.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'');
     return `<div class="tab-pane${mi===0?' active':''}" id="tab-m-${sid}"><div class="pane-name">${m} <span class="dim" style="font-weight:700">${periodLabel()}</span></div>
@@ -995,8 +995,10 @@ function render(salesData,memberTargets,qTargets){
 // ═══════════════════════════════════════════════════════════════════════
 const ADDON=['HP(GMPP)','HP(GMP)','Hand Piece'];          // 본체가 아닌 추가 핸드피스 - 대수에서 뺀다
 const isUnit=d=>!ADDON.includes(d.product);
-// 반품(계약구분 Return 또는 마이너스 금액)은 판매 취소라 대수·건수에서 -1로 센다 (index.html의 unitSign과 같은 기준)
-const unitSign=d=>(d.contractType==='Return'||(Number(d.priceKRW)||0)<0)?-1:1;
+// 반품(계약구분 Return 또는 마이너스 금액)은 판매가 아니라서 대수·건수에 넣지 않는다(0) (index.html의 unitSign과 같은 기준)
+const unitSign=d=>(d.contractType==='Return'||(Number(d.priceKRW)||0)<0)?0:1;
+// 대수 - 한 줄에 여러 대 금액을 넣은 건은 수량(qty)만큼, 없으면 1대
+const unitsOf=d=>unitSign(d)*Math.max(1,Math.round(Number(d.qty))||1);
 const netCount=rows=>rows.reduce((s,d)=>s+unitSign(d),0);
 const GENTLE=['GMPP','GMP','Glase'];
 const PROD_ORDER=['GMPP','GMP','Glase','Picoway','VBP','Prima','Nordlys','Nordlys Mini','Cryo7','Profound','Frax Pro'];
@@ -1007,7 +1009,7 @@ const nk=s=>String(s||'').toLowerCase().split(/\s+/).filter(Boolean).sort().join
 let _hist={}, _teams=null;
 const fmtPct=(v,d=1)=>isFinite(v)?`${(v*100).toFixed(d)}%`:'-';
 const sumBy=(rows,f)=>rows.reduce((s,d)=>s+f(d),0);
-const countBy=(rows,keyFn)=>{const o={};rows.forEach(d=>{const k=keyFn(d);if(k!=null)o[k]=(o[k]||0)+unitSign(d);});return o;};
+const countBy=(rows,keyFn)=>{const o={};rows.forEach(d=>{const k=keyFn(d);if(k!=null)o[k]=(o[k]||0)+unitsOf(d);});return o;};
 const qShort=q=>`${q.slice(2,4)}${q.slice(5)}`;
 
 function selQuarterLabel(){
@@ -1227,7 +1229,7 @@ function quarterSeries(salesData){
   const live={};
   salesData.filter(d=>d.status==='Ship Confirm'&&isUnit(d)&&/^\d{4} Q[1-4]$/.test(d.quarter||'')&&d.quarter<=cur).forEach(d=>{
     const o=live[d.quarter]||(live[d.quarter]={Gentle:0,VBP:0,Picoway:0,All:0});
-    const n=unitSign(d); o.All+=n; if(GENTLE.includes(d.product))o.Gentle+=n; else if(d.product==='VBP')o.VBP+=n; else if(d.product==='Picoway')o.Picoway+=n;
+    const n=unitsOf(d); o.All+=n; if(GENTLE.includes(d.product))o.Gentle+=n; else if(d.product==='VBP')o.VBP+=n; else if(d.product==='Picoway')o.Picoway+=n;
   });
   Object.assign(map,live);                          // 겹치는 분기는 실데이터 우선
   const keys=Object.keys(map).sort();
@@ -1414,7 +1416,7 @@ function renderCustomers(salesData){
     const ps=periodsFor(_hist[df.hk],salesData).map(p=>{
       if(p.hist) return {...p,c:Object.fromEntries(df.cats.map(k=>[k,+p.hist[k]||0])),miss:0};
       const c=Object.fromEntries(df.cats.map(k=>[k,0])); let miss=0;
-      p.rows.filter(isUnit).forEach(d=>{const k=df.map(d);if(k)c[k]+=unitSign(d);else miss+=unitSign(d);});
+      p.rows.filter(isUnit).forEach(d=>{const k=df.map(d);if(k)c[k]+=unitsOf(d);else miss+=unitsOf(d);});
       return {...p,c,miss};
     }).slice(-3);   // 도넛 묶음은 최근 3개 기간만 (2027년이 되면 2025·2026·2027) - 카드·막대·인사이트도 같은 기준
     const tot=p=>sumBy(df.cats,k=>p.c[k])+p.miss;
